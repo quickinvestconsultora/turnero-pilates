@@ -2951,3 +2951,12 @@ label {
   flex-direction: column;
   gap: 5px;
 }
+
+/* Agenda del estudio: dentro de la casilla de cada día, las filas de siempre. */
+.dia-desplegable-contenido {
+  padding: 0 10px 8px;
+}
+
+.dia-desplegable-contenido > .boton-mini {
+  margin-bottom: 8px;
+}

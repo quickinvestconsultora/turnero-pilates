@@ -276,22 +276,14 @@ export default function AgendaStaff({ instructoraId }: { instructoraId?: string 
           No hay turnos en la agenda. Creá un turno suelto o generá desde un turno fijo.
         </p>
       ) : (
-        <div className={vista === 'listado' ? 'grupos-dia grupos-dia--listado' : 'grupos-dia grupos-dia--agenda'}>
-          {[...porDia.entries()].map(([fecha, delDia]) => (
-            <section key={fecha} className="grupo-dia">
-              <div className="fila-dia">
-                <h2>{encabezadoDiaCorto(fecha)}</h2>
-                {!instructoraId && delDia.some((t) => !t.cancelado && !yaPaso(t.fecha, t.hora)) && (
-                  <button
-                    type="button"
-                    className="boton-mini"
-                    onClick={() => void cancelarDia(fecha, delDia)}
-                  >
-                    Cancelar todo el día
-                  </button>
-                )}
-              </div>
-              {delDia.map((t) => {
+        <div className={vista === 'listado' ? 'dias-desplegables' : 'grupos-dia grupos-dia--agenda'}>
+          {[...porDia.entries()].map(([fecha, delDia], indice) => {
+            const cancelarTodo = !instructoraId && delDia.some((t) => !t.cancelado && !yaPaso(t.fecha, t.hora)) && (
+              <button type="button" className="boton-mini" onClick={() => void cancelarDia(fecha, delDia)}>
+                Cancelar todo el día
+              </button>
+            )
+            const filas = delDia.map((t) => {
                 const tarjeta = (
                   <TurnoStaff
                     key={t.id}
@@ -347,9 +339,40 @@ export default function AgendaStaff({ instructoraId }: { instructoraId?: string 
                     {tarjeta}
                   </details>
                 )
-              })}
-            </section>
-          ))}
+            })
+
+            if (vista === 'tarjetas') {
+              return (
+                <section key={fecha} className="grupo-dia">
+                  <div className="fila-dia">
+                    <h2>{encabezadoDiaCorto(fecha)}</h2>
+                    {cancelarTodo}
+                  </div>
+                  {filas}
+                </section>
+              )
+            }
+
+            // En listado, una casilla por día que se despliega con todos sus horarios.
+            const anotadasDia = delDia.reduce(
+              (n, t) => n + t.reservas.filter((r) => r.estado === 'reservada').length + (t.reservas_invitadas?.length ?? 0),
+              0,
+            )
+            return (
+              <details key={fecha} className="dia-desplegable" open={indice === 0}>
+                <summary>
+                  <span className="dia-desplegable-titulo">{encabezadoDiaCorto(fecha)}</span>
+                  <span className="dia-desplegable-resumen">
+                    {delDia.length} horario{delDia.length === 1 ? '' : 's'} · {anotadasDia} anotada{anotadasDia === 1 ? '' : 's'}
+                  </span>
+                </summary>
+                <div className="dia-desplegable-contenido">
+                  {cancelarTodo}
+                  {filas}
+                </div>
+              </details>
+            )
+          })}
         </div>
       )}
     </div>
