@@ -8,7 +8,7 @@ import {
 } from '../servicios/agenda'
 import { dejarFija, moverFija, turnosDeAlumna } from '../servicios/fijas'
 import type { FijaDeAlumna, TurnoDeAlumna } from '../servicios/fijas'
-import { NOMBRE_DIA, fechaMedia, hoyIso, horaCorta, yaPaso } from '../fechas'
+import { NOMBRE_DIA, fechaMedia, hoyIso, horaCorta, nombreMes, yaPaso } from '../fechas'
 
 type OpcionTurno = { id: string; texto: string }
 
@@ -145,6 +145,67 @@ export default function TurnosDeAlumna({
   const horariosParaMover = (f: FijaDeAlumna) =>
     plantillas.filter((p) => p.activa && p.id !== f.plantilla_id && !fijas.some((x) => x.plantilla_id === p.id))
 
+  const porMesMapa = new Map<string, TurnoDeAlumna[]>()
+  for (const t of turnos ?? []) {
+    const mes = t.fecha.slice(0, 7)
+    porMesMapa.set(mes, [...(porMesMapa.get(mes) ?? []), t])
+  }
+  const porMes = [...porMesMapa.entries()]
+  const tituloMes = (fecha: string) => {
+    const nombre = nombreMes(fecha)
+    return `${nombre.charAt(0).toUpperCase()}${nombre.slice(1)} ${fecha.slice(0, 4)}`
+  }
+
+  const filaTurno = (t: TurnoDeAlumna) => {
+    const esFija = t.plantilla_id !== null && fijas.some((f) => f.plantilla_id === t.plantilla_id)
+    return (
+      <li key={t.reserva_id}>
+        <div className="fila-asignado">
+          <span>
+            {fechaMedia(t.fecha)} · {horaCorta(t.hora)}
+            {t.instructor ? <span className="ayuda"> · {t.instructor}</span> : null}
+            {esFija && <span className="etiqueta-fija">fijo</span>}
+            {t.estado === 'lista_espera' && <span className="etiqueta-fija">en espera</span>}
+          </span>
+          <span className="acciones-pago">
+            <button
+              type="button"
+              className="link-secundario"
+              disabled={ocupado}
+              onClick={() => void abrirCambioDeTurno(t)}
+            >
+              Cambiar
+            </button>
+            <button type="button" className="link-peligro" disabled={ocupado} onClick={() => sacarTurno(t)}>
+              Sacar
+            </button>
+          </span>
+        </div>
+        {editando === `t:${t.reserva_id}` && (
+          <div className="form-caja">
+            <label htmlFor={`cambiar-${t.reserva_id}`}>Pasarla a este turno:</label>
+            <select id={`cambiar-${t.reserva_id}`} value={destino} onChange={(e) => setDestino(e.target.value)}>
+              <option value="">{opciones.length === 0 ? 'No hay turnos con lugar' : 'Elegí un turno'}</option>
+              {opciones.map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.texto}
+                </option>
+              ))}
+            </select>
+            <div className="barra-acciones">
+              <button type="button" disabled={!destino || ocupado} onClick={() => void cambiarTurno(t)}>
+                {ocupado ? 'Cambiando...' : 'Cambiar'}
+              </button>
+              <button type="button" className="link-secundario" onClick={() => setEditando(null)}>
+                Cancelar
+              </button>
+            </div>
+          </div>
+        )}
+      </li>
+    )
+  }
+
   return (
     <div>
       <h3>Turnos fijos</h3>
@@ -211,57 +272,20 @@ export default function TurnosDeAlumna({
       ) : turnos.length === 0 ? (
         <p className="ayuda">No tiene turnos próximos anotados.</p>
       ) : (
-        <ul className="lista-asignados">
-          {turnos.map((t) => {
-            const esFija = t.plantilla_id !== null && fijas.some((f) => f.plantilla_id === t.plantilla_id)
-            return (
-              <li key={t.reserva_id}>
-                <div className="fila-asignado">
-                  <span>
-                    {fechaMedia(t.fecha)} · {horaCorta(t.hora)}
-                    {t.instructor ? <span className="ayuda"> · {t.instructor}</span> : null}
-                    {esFija && <span className="etiqueta-fija">fijo</span>}
-                    {t.estado === 'lista_espera' && <span className="etiqueta-fija">en espera</span>}
-                  </span>
-                  <span className="acciones-pago">
-                    <button
-                      type="button"
-                      className="link-secundario"
-                      disabled={ocupado}
-                      onClick={() => void abrirCambioDeTurno(t)}
-                    >
-                      Cambiar
-                    </button>
-                    <button type="button" className="link-peligro" disabled={ocupado} onClick={() => sacarTurno(t)}>
-                      Sacar
-                    </button>
-                  </span>
-                </div>
-                {editando === `t:${t.reserva_id}` && (
-                  <div className="form-caja">
-                    <label htmlFor={`cambiar-${t.reserva_id}`}>Pasarla a este turno:</label>
-                    <select id={`cambiar-${t.reserva_id}`} value={destino} onChange={(e) => setDestino(e.target.value)}>
-                      <option value="">{opciones.length === 0 ? 'No hay turnos con lugar' : 'Elegí un turno'}</option>
-                      {opciones.map((o) => (
-                        <option key={o.id} value={o.id}>
-                          {o.texto}
-                        </option>
-                      ))}
-                    </select>
-                    <div className="barra-acciones">
-                      <button type="button" disabled={!destino || ocupado} onClick={() => void cambiarTurno(t)}>
-                        {ocupado ? 'Cambiando...' : 'Cambiar'}
-                      </button>
-                      <button type="button" className="link-secundario" onClick={() => setEditando(null)}>
-                        Cancelar
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </li>
-            )
-          })}
-        </ul>
+        // Con los fijos a 90 días la lista es larga: una casilla por mes, desplegable.
+        porMes.map(([mes, delMes], indice) => (
+          <details key={mes} className="dia-desplegable" open={indice === 0}>
+            <summary>
+              <span className="dia-desplegable-titulo">{tituloMes(delMes[0].fecha)}</span>
+              <span className="dia-desplegable-resumen">
+                {delMes.length} turno{delMes.length === 1 ? '' : 's'}
+              </span>
+            </summary>
+            <div className="dia-desplegable-contenido">
+              <ul className="lista-asignados">{delMes.map(filaTurno)}</ul>
+            </div>
+          </details>
+        ))
       )}
     </div>
   )
