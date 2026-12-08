@@ -239,6 +239,23 @@ export async function fijarVencimiento(id: string, fecha: string): Promise<void>
   if (error) throw new Error(error.message)
 }
 
+// Staff: da de alta a una clienta que no usa la app (lo hace la función "crear-clienta").
+export async function crearClientaSinApp(datos: {
+  nombre: string
+  apellido: string
+  telefono: string
+  dni: string
+}): Promise<string> {
+  const { data, error } = await supabase.functions.invoke('crear-clienta', { body: datos })
+  if (error) {
+    // El motivo viene en el cuerpo de la respuesta de la función.
+    const respuesta = (error as { context?: Response }).context
+    const detalle = respuesta ? ((await respuesta.json().catch(() => null)) as { error?: string } | null) : null
+    throw new Error(detalle?.error ?? 'No se pudo crear la clienta. ¿Está desplegada la función crear-clienta?')
+  }
+  return (data as { id: string }).id
+}
+
 // Marca que la clienta abrió la app (el servidor lo cuenta como máximo una vez por hora).
 export async function registrarAcceso(): Promise<void> {
   await supabase.rpc('registrar_acceso')

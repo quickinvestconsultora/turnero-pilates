@@ -439,6 +439,8 @@ function mailInforme(d: Informe, destinatario: string): Mail {
 }
 
 async function enviarPorBrevo(mail: Mail, apiKey: string, remitente: string): Promise<void> {
+  // Las clientas sin app tienen un mail interno que no existe: no se les manda nada.
+  if (mail.para.email.endsWith('.invalid')) return
   const cuerpo: Record<string, unknown> = {
     sender: { name: NOMBRE_ESTUDIO, email: remitente },
     to: [{ email: mail.para.email, name: mail.para.nombre || undefined }],

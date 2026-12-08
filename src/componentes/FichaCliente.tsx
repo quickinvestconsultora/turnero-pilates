@@ -23,6 +23,7 @@ import FotoAlumna from './FotoAlumna'
 import { fechaCorta, horaCorta, hoyIso } from '../fechas'
 import { sumarUnMes } from '../cuenta'
 import TurnosDeAlumna from './TurnosDeAlumna'
+import TurnosComoClienta from './TurnosComoClienta'
 import { fijasDeAlumna, sacarTodasLasFijas } from '../servicios/fijas'
 import { desactivarAlumna, fijarVencimiento, ingresoDeAlumna, reactivarAlumna } from '../servicios/clientes'
 import type { FijaDeAlumna } from '../servicios/fijas'
@@ -72,6 +73,8 @@ export default function FichaCliente({
   const [sacandoFijas, setSacandoFijas] = useState(false)
   // Sube cuando una acción en bloque cambia los turnos, para que el resumen se vuelva a cargar.
   const [versionTurnos, setVersionTurnos] = useState(0)
+  // Pantalla de turnos "como la clienta".
+  const [comoClienta, setComoClienta] = useState(false)
   const [ingreso, setIngreso] = useState<{ ultimoIngreso: string | null; borradoEl: string | null } | null>(null)
 
   const cargar = useCallback(async () => {
@@ -308,7 +311,27 @@ export default function FichaCliente({
         </dd>
       </dl>
 
-      {!paraProfesora && fijas !== null && (
+      {!paraProfesora &&
+        !cliente.desactivada_en &&
+        (comoClienta ? (
+          <TurnosComoClienta
+            alumnaId={cliente.id}
+            nombre={`${cliente.nombre} ${cliente.apellido}`.trim()}
+            onCerrar={() => {
+              setComoClienta(false)
+              setVersionTurnos((v) => v + 1)
+              fijasDeAlumna(cliente.id)
+                .then(setFijas)
+                .catch(() => setFijas(null))
+            }}
+          />
+        ) : (
+          <button type="button" onClick={() => setComoClienta(true)}>
+            Cargarle turnos (ver como la clienta)
+          </button>
+        ))}
+
+      {!paraProfesora && !comoClienta && fijas !== null && (
         <>
           <TurnosDeAlumna
             key={versionTurnos}

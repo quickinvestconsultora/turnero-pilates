@@ -4147,6 +4147,9 @@ grant execute on function public.marcar_anuncios_enviados(uuid[], uuid[]) to ser
 -- que también limpia sus archivos): se van su cuenta, datos, ficha, documentos y
 -- reservas, y los pagos quedan en las finanzas con su nombre.
 alter table public.perfiles add column if not exists desactivada_en timestamptz;
+-- Clientas que no usan la app: las da de alta y las maneja el estudio. No se desactivan ni se borran
+-- solas por no entrar.
+alter table public.perfiles add column if not exists sin_app boolean not null default false;
 -- Última vez que la app se abrió con la sesión de la clienta. Hace falta porque last_sign_in_at de
 -- Supabase solo cambia cuando vuelve a iniciar sesión, y la sesión de la app dura meses: una clienta
 -- que usa la app todos los días puede figurar sin ingresar hace tiempo. Las que ya existían arrancan
@@ -4292,6 +4295,7 @@ begin
     join auth.users u on u.id = p.id
     where p.rol = 'alumno'
       and p.desactivada_en is null
+      and not p.sin_app
       and greatest(coalesce(u.last_sign_in_at, p.creado_en), p.ultimo_acceso_en) < now() - interval '6 months'
       and not (p.estado_cuenta = 'al_dia' and p.al_dia_hasta is not null and p.al_dia_hasta >= v_hoy)
   loop
@@ -4321,6 +4325,7 @@ as $$
   join auth.users u on u.id = p.id
   where p.rol = 'alumno'
     and p.desactivada_en is not null
+    and not p.sin_app
     and greatest(p.desactivada_en, u.last_sign_in_at, p.ultimo_acceso_en) < now() - interval '6 months'
   order by p.desactivada_en
   limit 25;

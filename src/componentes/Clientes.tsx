@@ -11,6 +11,8 @@ import { descargarCsv } from '../csv'
 import ComprobantesPendientes from './ComprobantesPendientes'
 import ControlRecordatorios from './ControlRecordatorios'
 import FichaCliente from './FichaCliente'
+import AltaClientaSinApp from './AltaClientaSinApp'
+import TurnosComoClienta from './TurnosComoClienta'
 import RegistrarPago from './RegistrarPago'
 import type { ModoPago } from './RegistrarPago'
 
@@ -52,6 +54,9 @@ export default function Clientes({
   const [error, setError] = useState('')
   const [busqueda, setBusqueda] = useState('')
   const [filtro, setFiltro] = useState<Filtro>('todas')
+  const [alta, setAlta] = useState(false)
+  // Clienta recién creada a la que se le están cargando los turnos.
+  const [nueva, setNueva] = useState<{ id: string; nombre: string } | null>(null)
 
   const cargar = useCallback(async () => {
     setError('')
@@ -131,12 +136,30 @@ export default function Clientes({
     ])
   }
 
+  if (nueva) {
+    return (
+      <TurnosComoClienta
+        alumnaId={nueva.id}
+        nombre={nueva.nombre}
+        onCerrar={() => {
+          setNueva(null)
+          void cargar()
+        }}
+      />
+    )
+  }
+
   return (
     <div>
       <div className="fila-titulo">
         <h2>Clientes</h2>
         <div className="barra-acciones">
           <span className="turno-detalle">{resumen.numeros.todas} en total</span>
+          {!paraProfesora && (
+            <button type="button" onClick={() => setAlta((v) => !v)}>
+              {alta ? 'Cerrar' : '+ Clienta sin app'}
+            </button>
+          )}
           {!paraProfesora && (
             <button type="button" className="link-secundario" onClick={exportar}>
               Descargar para Excel
@@ -170,6 +193,16 @@ export default function Clientes({
         placeholder="Buscar por nombre o teléfono"
         aria-label="Buscar cliente"
       />
+
+      {alta && !paraProfesora && (
+        <AltaClientaSinApp
+          onCreada={(c) => {
+            setAlta(false)
+            setNueva(c)
+          }}
+          onCerrar={() => setAlta(false)}
+        />
+      )}
 
       {error && <p className="mensaje-error">{error}</p>}
 
@@ -264,6 +297,7 @@ function ClienteItem({
     <li className="cliente">
       <div className="cliente-datos">
         <strong>{nombreCompleto(cliente)}</strong>
+        {cliente.sin_app && <span className="etiqueta-sin-registrar">Sin app</span>}
         <span className="turno-detalle">
           {cliente.dni ? `DNI ${cliente.dni} · ` : ''}
           {cliente.telefono || 'Sin teléfono'}
