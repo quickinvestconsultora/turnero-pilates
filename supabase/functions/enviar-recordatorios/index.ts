@@ -49,7 +49,7 @@ const MESES = [
 ]
 
 const APP_URL = Deno.env.get('APP_URL') ?? 'https://turnero-pilates.vercel.app/app/'
-const LINK_MP = Deno.env.get('LINK_MERCADO_PAGO') ?? 'https://mpago.la/2yrkbKh'
+const LINK_MP = Deno.env.get('LINK_MERCADO_PAGO') ?? ''
 const ALIAS = Deno.env.get('ALIAS_TRANSFERENCIA') ?? 'vanesa.vieyra'
 const TITULAR = Deno.env.get('TITULAR_TRANSFERENCIA') ?? 'Vanesa Vieyra'
 
