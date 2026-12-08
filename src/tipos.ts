@@ -15,7 +15,8 @@ export type Perfil = {
   contacto_emergencia_telefono: string | null
   estado_cuenta: EstadoCuenta
   pago_actualizado_en: string | null
-  al_dia_hasta: string | null // 'YYYY-MM-DD': el abono cubre turnos hasta esta fecha
+  al_dia_hasta: string | null // 'YYYY-MM-DD': cuándo vence el abono
+  abono_fecha_cargada?: boolean // la fecha es real (pago o carga a mano): recién ahí se muestra
   deslinde_aceptado_en: string | null
   deslinde_pdf_subido: boolean
   fecha_nacimiento: string | null

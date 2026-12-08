@@ -4382,3 +4382,55 @@ $$;
 -- Anota a las alumnas fijas en los turnos ya publicados que les correspondan (con el pago ya no
 -- obligatorio, entran también los de meses que todavía no pagaron). Se puede correr siempre.
 select public.asignar_fijas();
+
+-- ============================================================================
+-- Vencimiento de cada clienta
+-- ----------------------------------------------------------------------------
+-- El abono vence al mes de haber pagado (no a fin de mes): quien empieza a mitad de mes vence a
+-- mitad de mes. Esa fecha (al_dia_hasta) queda marcada como "cargada" y recién ahí se muestra y
+-- se avisa. Se carga sola al registrar un pago del mes, o a mano desde la ficha.
+create or replace function public.trg_vencimiento_cargado()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if new.concepto = 'mes' and new.abono_hasta is not null and new.alumna_id is not null then
+    update public.perfiles
+      set abono_fecha_cargada = true
+    where id = new.alumna_id and al_dia_hasta = new.abono_hasta;
+  end if;
+  return null;
+end;
+$$;
+
+-- Diferido: corre al final de la operación, cuando el pago ya actualizó la cuenta.
+drop trigger if exists vencimiento_cargado on public.pagos_clientes;
+create constraint trigger vencimiento_cargado
+  after insert on public.pagos_clientes
+  deferrable initially deferred
+  for each row execute function public.trg_vencimiento_cargado();
+
+-- Una sola vez: a las que están al día y tienen un pago del mes registrado, les pone el
+-- vencimiento un mes después de ese último pago.
+do $$
+begin
+  if not exists (select 1 from public.configuracion where clave = 'vencimientos_inicializados') then
+    update public.perfiles p
+      set al_dia_hasta = (u.dia + interval '1 month')::date,
+          abono_fecha_cargada = true,
+          aviso_vencimiento_para = null
+    from (
+      select pc.alumna_id,
+             max((pc.creado_en at time zone 'America/Argentina/Buenos_Aires')::date) as dia
+      from public.pagos_clientes pc
+      where pc.concepto = 'mes' and pc.alumna_id is not null
+      group by pc.alumna_id
+    ) u
+    where p.id = u.alumna_id and p.rol = 'alumno' and p.estado_cuenta = 'al_dia';
+
+    insert into public.configuracion (clave, valor) values ('vencimientos_inicializados', to_jsonb(now()));
+  end if;
+end
+$$;

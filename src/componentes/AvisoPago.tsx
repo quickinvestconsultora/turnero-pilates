@@ -1,7 +1,7 @@
 import type { Perfil } from '../tipos'
 import OpcionesPago from './OpcionesPago'
 import SubirComprobante from './SubirComprobante'
-import { abonoVencido } from '../cuenta'
+import { abonoVencido, diaMes } from '../cuenta'
 
 // Cartel para la alumna cuando el staff la marcó como "pendiente" de pago o
 // cuando su abono mensual ya venció.
@@ -20,8 +20,7 @@ export default function AvisoPago({
       <p>
         {vencido && perfil.al_dia_hasta ? (
           <>
-            <strong>Tu abono venció.</strong> Para reservar más
-            turnos, renovalo así:
+            <strong>Tu abono venció{perfil.abono_fecha_cargada && perfil.al_dia_hasta ? ` el ${diaMes(perfil.al_dia_hasta)}` : ''}.</strong> Renovalo así:
           </>
         ) : (
           <>

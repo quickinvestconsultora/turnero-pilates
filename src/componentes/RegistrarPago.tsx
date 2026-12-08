@@ -4,7 +4,8 @@ import type { Perfil } from '../tipos'
 import { ETIQUETA_MEDIO, registrarPago } from '../servicios/clientes'
 import type { MedioPago } from '../servicios/clientes'
 import { PRECIO_CLASE_SUELTA, PRECIOS_MENSUALES } from '../config/precios'
-import { finDeMes, hoyIso } from '../fechas'
+import { hoyIso } from '../fechas'
+import { proximoVencimiento } from '../cuenta'
 
 export type ModoPago = 'este-mes' | 'sumar'
 
@@ -15,14 +16,14 @@ function aNumero(texto: string): number {
 }
 
 // Panel con el que el staff confirma un cobro: deja a la alumna "al día", cubre
-// hasta fin de este mes (o suma un mes más) y guarda el pago en el historial.
+// un mes (desde su vencimiento o desde hoy) y guarda el pago en el historial.
 export default function RegistrarPago({
   cliente,
   modo,
   onRegistrado,
   onCerrar,
 }: {
-  cliente: Pick<Perfil, 'id' | 'nombre' | 'al_dia_hasta'>
+  cliente: Pick<Perfil, 'id' | 'nombre' | 'al_dia_hasta' | 'abono_fecha_cargada'>
   modo: ModoPago
   onRegistrado: () => void
   onCerrar: () => void
@@ -33,9 +34,7 @@ export default function RegistrarPago({
   const [enviando, setEnviando] = useState(false)
   const [error, setError] = useState('')
 
-  const hoy = hoyIso()
-  const base = cliente.al_dia_hasta && cliente.al_dia_hasta > hoy ? cliente.al_dia_hasta : hoy
-  const hasta = modo === 'este-mes' ? finDeMes(hoy) : finDeMes(base, 1)
+  const [hasta, setHasta] = useState(() => proximoVencimiento(cliente, hoyIso()))
 
   const atajos: { etiqueta: string; valor: number }[] = [
     ...(PRECIO_CLASE_SUELTA
@@ -72,8 +71,11 @@ export default function RegistrarPago({
       <p>
         <strong>Registrar pago de {cliente.nombre.trim() || 'la alumna'}</strong>
         <br />
-        <span className="ayuda">Queda al día.</span>
+        <span className="ayuda">Queda al día{modo === 'sumar' ? ' un mes más' : ''}.</span>
       </p>
+
+      <label htmlFor={`pg-vence-${cliente.id}`}>Vence el</label>
+      <input id={`pg-vence-${cliente.id}`} type="date" value={hasta} onChange={(e) => setHasta(e.target.value)} required />
 
       {atajos.length > 0 && (
         <div className="filtros-clientes" role="group" aria-label="Montos habituales">

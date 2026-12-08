@@ -20,10 +20,11 @@ import BotonRecibo from './BotonRecibo'
 import ComprobanteDePago from './ComprobanteDePago'
 import { proximoCumple } from '../cumple'
 import FotoAlumna from './FotoAlumna'
-import { fechaCorta, horaCorta } from '../fechas'
+import { fechaCorta, horaCorta, hoyIso } from '../fechas'
+import { sumarUnMes } from '../cuenta'
 import TurnosDeAlumna from './TurnosDeAlumna'
 import { fijasDeAlumna, sacarTodasLasFijas } from '../servicios/fijas'
-import { desactivarAlumna, ingresoDeAlumna, reactivarAlumna } from '../servicios/clientes'
+import { desactivarAlumna, fijarVencimiento, ingresoDeAlumna, reactivarAlumna } from '../servicios/clientes'
 import type { FijaDeAlumna } from '../servicios/fijas'
 
 const formatoPesos = (n: number) =>
@@ -385,6 +386,9 @@ export default function FichaCliente({
 
       {!paraProfesora && (
         <>
+          <h3>Vencimiento</h3>
+          <Vencimiento cliente={cliente} onCambio={onCambio} />
+
           <div className="fila-titulo">
             <h3>Historial de pagos</h3>
             <button type="button" className="link-secundario" onClick={() => setCargandoPago((v) => !v)}>
@@ -393,7 +397,7 @@ export default function FichaCliente({
           </div>
           {cargandoPago && (
             <PagoManual
-              alumna={{ id: cliente.id, nombre: cliente.nombre }}
+              alumna={cliente}
               onRegistrado={() => {
                 setCargandoPago(false)
                 recargarPagos()
@@ -498,6 +502,65 @@ export default function FichaCliente({
           </button>
         </details>
       )}
+    </div>
+  )
+}
+
+// Cuándo vence el abono. Se pone solo al registrar un pago del mes; acá se carga o corrige a mano
+// (por ejemplo, con la fecha en que empezó: vence un mes después).
+function Vencimiento({ cliente, onCambio }: { cliente: Perfil; onCambio: () => void }) {
+  const cargada = cliente.abono_fecha_cargada && cliente.al_dia_hasta ? cliente.al_dia_hasta : ''
+  const [fecha, setFecha] = useState(cargada)
+  const [inicio, setInicio] = useState('')
+  const [mensaje, setMensaje] = useState('')
+  const [error, setError] = useState('')
+  const [guardando, setGuardando] = useState(false)
+
+  const guardar = async () => {
+    setError('')
+    setMensaje('')
+    setGuardando(true)
+    try {
+      await fijarVencimiento(cliente.id, fecha)
+      setMensaje('Vencimiento guardado.')
+      onCambio()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'No se pudo guardar.')
+    } finally {
+      setGuardando(false)
+    }
+  }
+
+  return (
+    <div className="form-caja">
+      <p className="ayuda">{cargada ? `Vence el ${fechaCorta(cargada)}.` : 'Todavía no tiene una fecha cargada.'}</p>
+      <div className="grilla-campos">
+        <div>
+          <label htmlFor={`vto-inicio-${cliente.id}`}>Empezó el (opcional)</label>
+          <input
+            id={`vto-inicio-${cliente.id}`}
+            type="date"
+            value={inicio}
+            onChange={(e) => {
+              setInicio(e.target.value)
+              if (!e.target.value) return
+              // Primer vencimiento que todavía no pasó, contando de a un mes desde que empezó.
+              let proximo = sumarUnMes(e.target.value)
+              while (proximo < hoyIso()) proximo = sumarUnMes(proximo)
+              setFecha(proximo)
+            }}
+          />
+        </div>
+        <div>
+          <label htmlFor={`vto-fecha-${cliente.id}`}>Vence el</label>
+          <input id={`vto-fecha-${cliente.id}`} type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} />
+        </div>
+      </div>
+      {error && <p className="mensaje-error">{error}</p>}
+      {mensaje && <p className="mensaje-ok">{mensaje}</p>}
+      <button type="button" disabled={!fecha || guardando} onClick={() => void guardar()}>
+        {guardando ? 'Guardando...' : 'Guardar vencimiento'}
+      </button>
     </div>
   )
 }

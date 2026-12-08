@@ -101,6 +101,7 @@ export default function ComprobantesPendientes({ onCambio }: { onCambio: () => v
                     id: c.alumna_id,
                     nombre: c.perfiles?.nombre ?? '',
                     al_dia_hasta: c.perfiles?.al_dia_hasta ?? null,
+                    abono_fecha_cargada: c.perfiles?.abono_fecha_cargada,
                   }}
                   modo={abonoVigente ? 'sumar' : 'este-mes'}
                   onRegistrado={async () => {

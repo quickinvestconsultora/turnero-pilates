@@ -15,6 +15,7 @@ export type ComprobanteConAlumna = Comprobante & {
     apellido: string
     telefono: string
     al_dia_hasta: string | null
+    abono_fecha_cargada?: boolean
   } | null
 }
 
@@ -86,7 +87,7 @@ export async function listarComprobantesPendientes(): Promise<ComprobanteConAlum
     .from('comprobantes_pago')
     .select(
       'id, alumna_id, ruta, nota, estado, creado_en, ' +
-        'perfiles ( nombre, apellido, telefono, al_dia_hasta )',
+        'perfiles ( nombre, apellido, telefono, al_dia_hasta, abono_fecha_cargada )',
     )
     .eq('estado', 'pendiente')
     .order('creado_en', { ascending: true })

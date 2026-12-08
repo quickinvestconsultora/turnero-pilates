@@ -3,7 +3,8 @@ import type { FormEvent } from 'react'
 import { ETIQUETA_CONCEPTO, ETIQUETA_MEDIO, registrarPagoManual } from '../servicios/clientes'
 import type { ConceptoPago, MedioPago } from '../servicios/clientes'
 import { PRECIO_CLASE_SUELTA, PRECIOS_MENSUALES } from '../config/precios'
-import { finDeMes, hoyIso } from '../fechas'
+import { hoyIso } from '../fechas'
+import { proximoVencimiento } from '../cuenta'
 
 // Los precios de config/precios.ts vienen como texto ("$45.000").
 const aNumero = (texto: string) => Number(texto.replace(/\D/g, ''))
@@ -17,7 +18,7 @@ export default function PagoManual({
   onRegistrado,
   onCerrar,
 }: {
-  alumna: { id: string; nombre: string }
+  alumna: { id: string; nombre: string; al_dia_hasta?: string | null; abono_fecha_cargada?: boolean }
   // Valores con los que arranca el formulario (por ejemplo, regalar una clase).
   inicial?: { monto?: string; concepto?: ConceptoPago; nota?: string }
   onRegistrado: () => void
@@ -28,7 +29,8 @@ export default function PagoManual({
   const [concepto, setConcepto] = useState<ConceptoPago>(inicial?.concepto ?? 'mes')
   const [monto, setMonto] = useState(inicial?.monto ?? '')
   const [medio, setMedio] = useState<MedioPago>('transferencia')
-  const [hasta, setHasta] = useState(inicial?.concepto && inicial.concepto !== 'mes' ? hoy : finDeMes(hoy))
+  const vence = (f: string) => proximoVencimiento({ al_dia_hasta: alumna.al_dia_hasta ?? null, abono_fecha_cargada: alumna.abono_fecha_cargada }, f)
+  const [hasta, setHasta] = useState(() => (inicial?.concepto && inicial.concepto !== 'mes' ? hoy : vence(hoy)))
   const [dejarAlDia, setDejarAlDia] = useState(true)
   const [nota, setNota] = useState(inicial?.nota ?? '')
   const [enviando, setEnviando] = useState(false)
@@ -45,15 +47,15 @@ export default function PagoManual({
   ]
 
   // Al cambiar el concepto o la fecha, se sugiere hasta cuándo cubre: el mes
-  // entero hasta fin de mes; una clase suelta, ese mismo día. Se puede corregir.
+  // un mes desde su vencimiento (o desde el pago); una clase suelta, ese mismo día. Se puede corregir.
   const elegirConcepto = (c: ConceptoPago) => {
     setConcepto(c)
-    setHasta(c === 'mes' ? finDeMes(fecha) : fecha)
+    setHasta(c === 'mes' ? vence(fecha) : fecha)
     setDejarAlDia(c !== 'otro')
   }
   const elegirFecha = (f: string) => {
     setFecha(f)
-    if (concepto === 'mes' && f) setHasta(finDeMes(f))
+    if (concepto === 'mes' && f) setHasta(vence(f))
     if (concepto === 'clase' && f) setHasta(f)
   }
 

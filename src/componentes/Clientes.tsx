@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { EstadoCuenta, Perfil } from '../tipos'
 import { actualizarEstadoCuenta, listarClientes } from '../servicios/clientes'
 import { obtenerUrlDeslinde } from '../servicios/deslinde'
-import { abonoVencido } from '../cuenta'
+import { abonoVencido, diaMes } from '../cuenta'
 import { fechaCorta, hoyIso, sumarDias } from '../fechas'
 import { nombreCompleto } from '../personas'
 import { mensajeCliente } from '../whatsapp'
@@ -117,7 +117,7 @@ export default function Clientes({
           ? 'Al día'
           : ETIQUETA_ESTADO[c.estado_cuenta]
     descargarCsv(`clientes-${hoyIso()}.csv`, [
-      ['Apellido', 'Nombre', 'DNI', 'Celular', 'Nivel', 'Estado de cuenta', 'Alta'],
+      ['Apellido', 'Nombre', 'DNI', 'Celular', 'Nivel', 'Estado de cuenta', 'Vence', 'Alta'],
       ...filtrados.map((c) => [
         c.apellido,
         c.nombre,
@@ -125,6 +125,7 @@ export default function Clientes({
         c.telefono,
         c.nivel ? ETIQUETA_NIVEL[c.nivel] : '',
         estadoTexto(c),
+        c.abono_fecha_cargada && c.al_dia_hasta ? c.al_dia_hasta.split('-').reverse().join('/') : '',
         c.creado_en.slice(0, 10).split('-').reverse().join('/'),
       ]),
     ])
@@ -242,9 +243,11 @@ function ClienteItem({
 
   const etiquetaEstado =
     cliente.estado_cuenta === 'al_dia' && cliente.al_dia_hasta
-      ? vencido
-        ? 'Abono vencido'
-        : 'Al día'
+      ? cliente.abono_fecha_cargada
+        ? `${vencido ? 'Venció' : 'Vence'} el ${diaMes(cliente.al_dia_hasta)}`
+        : vencido
+          ? 'Abono vencido'
+          : 'Al día'
       : ETIQUETA_ESTADO[cliente.estado_cuenta]
 
   const verDeslinde = async () => {

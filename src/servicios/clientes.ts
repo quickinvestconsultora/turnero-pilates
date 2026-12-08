@@ -230,6 +230,15 @@ export async function borrarPago(id: string): Promise<void> {
   if (error) throw new Error(error.message)
 }
 
+// Staff: carga a mano cuándo vence el abono de una clienta (queda al día hasta esa fecha).
+export async function fijarVencimiento(id: string, fecha: string): Promise<void> {
+  const { error } = await supabase
+    .from('perfiles')
+    .update({ al_dia_hasta: fecha, estado_cuenta: 'al_dia', abono_fecha_cargada: true, aviso_vencimiento_para: null })
+    .eq('id', id)
+  if (error) throw new Error(error.message)
+}
+
 // Marca que la clienta abrió la app (el servidor lo cuenta como máximo una vez por hora).
 export async function registrarAcceso(): Promise<void> {
   await supabase.rpc('registrar_acceso')
