@@ -128,6 +128,7 @@ export type Pago = {
   nota: string | null
   abono_hasta: string | null
   creado_en: string
+  comprobante_ruta?: string | null // archivo en el bucket "comprobantes"
 }
 
 // Carga un pago a mano: con fecha real, concepto y hasta cuándo cubre. Si
@@ -213,7 +214,7 @@ export async function registrarPago(datos: {
 export async function listarPagos(alumnaId: string): Promise<Pago[]> {
   const { data, error } = await supabase
     .from('pagos_clientes')
-    .select('id, numero, monto, medio, concepto, nota, abono_hasta, creado_en')
+    .select('*')
     .eq('alumna_id', alumnaId)
     .order('creado_en', { ascending: false })
 

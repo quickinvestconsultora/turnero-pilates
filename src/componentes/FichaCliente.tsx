@@ -17,6 +17,7 @@ import DocumentosAlumna from './DocumentosAlumna'
 import EditarDatosAlumna from './EditarDatosAlumna'
 import PagoManual from './PagoManual'
 import BotonRecibo from './BotonRecibo'
+import ComprobanteDePago from './ComprobanteDePago'
 import { proximoCumple } from '../cumple'
 import FotoAlumna from './FotoAlumna'
 import { fechaCorta, horaCorta } from '../fechas'
@@ -416,6 +417,13 @@ export default function FichaCliente({
                     {p.nota && <span className="ayuda"> · {p.nota}</span>}
                   </span>
                   <span className="acciones-pago">
+                    <ComprobanteDePago
+                      pagoId={p.id}
+                      alumnaId={cliente.id}
+                      ruta={p.comprobante_ruta ?? null}
+                      onCambio={recargarPagos}
+                      onError={setError}
+                    />
                     <BotonRecibo
                       datos={{
                         numero: p.numero,

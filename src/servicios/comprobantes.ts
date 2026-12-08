@@ -103,6 +103,33 @@ export async function contarComprobantesPendientes(): Promise<number> {
   return count ?? 0
 }
 
+// Staff: adjunta (o reemplaza) el comprobante de un pago ya registrado.
+export async function adjuntarComprobanteAPago(
+  pagoId: string,
+  alumnaId: string,
+  archivo: File,
+  anterior?: string | null,
+): Promise<string> {
+  const esPdf = archivo.type === 'application/pdf'
+  if (!esPdf && !archivo.type.startsWith('image/')) throw new Error('Subí una foto o un PDF del comprobante.')
+  if (esPdf && archivo.size > MAX_PDF) throw new Error('El PDF pesa más de 5 MB.')
+
+  const contenido: Blob = esPdf ? archivo : await achicar(archivo)
+  const ruta = `${alumnaId}/${crypto.randomUUID()}.${esPdf ? 'pdf' : 'jpg'}`
+  const { error } = await supabase.storage
+    .from('comprobantes')
+    .upload(ruta, contenido, { contentType: esPdf ? 'application/pdf' : 'image/jpeg' })
+  if (error) throw new Error(error.message)
+
+  const { error: errorFila } = await supabase.from('pagos_clientes').update({ comprobante_ruta: ruta }).eq('id', pagoId)
+  if (errorFila) {
+    await supabase.storage.from('comprobantes').remove([ruta])
+    throw new Error(errorFila.message)
+  }
+  if (anterior) await supabase.storage.from('comprobantes').remove([anterior])
+  return ruta
+}
+
 // Link temporal para que el staff abra el comprobante (el bucket es privado).
 export async function urlComprobante(ruta: string): Promise<string> {
   const { data, error } = await supabase.storage.from('comprobantes').createSignedUrl(ruta, 120)

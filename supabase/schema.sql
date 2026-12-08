@@ -1030,6 +1030,19 @@ create policy comprobantes_sube on storage.objects
     bucket_id = 'comprobantes' and (storage.foldername(name))[1] = auth.uid()::text
   );
 
+-- El estudio también puede adjuntar el comprobante a un pago ya registrado (en la carpeta de la
+-- alumna) y reemplazarlo.
+drop policy if exists comprobantes_staff_sube on storage.objects;
+create policy comprobantes_staff_sube on storage.objects
+  for insert with check (bucket_id = 'comprobantes' and public.es_staff());
+
+drop policy if exists comprobantes_staff_borra on storage.objects;
+create policy comprobantes_staff_borra on storage.objects
+  for delete using (bucket_id = 'comprobantes' and public.es_staff());
+
+-- Comprobante adjunto a un pago (archivo en el bucket "comprobantes").
+alter table public.pagos_clientes add column if not exists comprobante_ruta text;
+
 drop policy if exists comprobantes_ver_objeto on storage.objects;
 create policy comprobantes_ver_objeto on storage.objects
   for select using (

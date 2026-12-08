@@ -48,7 +48,7 @@ export const TUTORIAL: ApartadoTutorial[] = [
     pasos: [
       'Cuando tengas que pagar, la app te muestra los valores y las formas de pago.',
       'Se paga por transferencia al alias que ves en pantalla.',
-      'Después de pagar, subí el comprobante desde la misma pantalla o avisale al estudio.',
+      'Después de pagar, mandá el comprobante desde "Mi cuenta" → "Mis pagos" → "Ya pagué: subir comprobante".',
       'El estudio confirma tu pago y desde ese momento ves "Tu abono está al día".',
       'Tus pagos y recibos quedan en "Mi cuenta" → "Mis pagos".',
     ],

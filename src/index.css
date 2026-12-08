@@ -2960,3 +2960,9 @@ label {
 .dia-desplegable-contenido > .boton-mini {
   margin-bottom: 8px;
 }
+
+.etiqueta-adjuntar {
+  cursor: pointer;
+  text-decoration: underline;
+  font-size: 13px;
+}

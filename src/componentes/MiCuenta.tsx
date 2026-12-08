@@ -5,6 +5,7 @@ import type { ClaseMia, PagoMio } from '../servicios/miCuenta'
 import { ETIQUETA_MEDIO } from '../servicios/clientes'
 import type { ConceptoPago, MedioPago } from '../servicios/clientes'
 import BotonRecibo from './BotonRecibo'
+import SubirComprobante from './SubirComprobante'
 import { SeccionNotificaciones } from './Notificaciones'
 import InvitarAmiga from './InvitarAmiga'
 import { calcularProgreso, mensajeProgreso } from '../progreso'
@@ -104,6 +105,7 @@ export default function MiCuenta({ perfil, onCerrar }: { perfil: Perfil; onCerra
         )}
 
         <h3>Mis pagos</h3>
+        <SubirComprobante alumnaId={perfil.id} onSubido={() => undefined} />
         {pagos === null ? (
           <p className="ayuda">Cargando...</p>
         ) : pagos.length === 0 ? (
