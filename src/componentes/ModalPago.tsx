@@ -29,7 +29,7 @@ export default function ModalPago({ perfil, motivo = 'turno', onCerrar, onCompro
     : abonoCorto
       ? 'Para reservar este turno tenés que renovar tu abono. Elegí cómo pagar:'
       : motivo === 'mes'
-        ? 'Reservar todos los turnos del mes es para quien ya pagó el mes. Pagá con transferencia al alias o con Mercado Pago y avisanos para que te lo habiliten:'
+        ? 'Reservar todos los turnos del mes es para quien ya pagó el mes. Pagá con transferencia al alias y avisanos:'
         : 'Abonás la clase o el mes y ya podés reservar. Elegí cómo pagar:'
 
   return (

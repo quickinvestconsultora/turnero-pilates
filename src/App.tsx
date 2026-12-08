@@ -82,13 +82,16 @@ function Contenido() {
     }
   }, [])
 
+  // Se carga el perfil cuando cambia QUIÉN entró, no cada vez que se renueva la sesión: Supabase la
+  // renueva al volver a la pestaña, y recargar ahí volvía la app al principio.
+  const usuarioId = session?.user.id
   useEffect(() => {
-    if (!session) {
+    if (!usuarioId) {
       setPerfilState({ estado: 'cargando' })
       return
     }
     void cargarPerfil()
-  }, [session, cargarPerfil])
+  }, [usuarioId, cargarPerfil])
 
   // El PDF del deslinde se genera y sube en segundo plano la primera vez que
   // hay sesión con el perfil ya creado. Si en su momento faltaba confirmar

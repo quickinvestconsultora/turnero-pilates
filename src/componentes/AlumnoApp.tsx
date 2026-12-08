@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useRecordado } from '../recordar'
 import type { Perfil, Profesora, TurnoDisponible } from '../tipos'
 import { cerrarSesion } from '../servicios/perfil'
 import { registrarAcceso } from '../servicios/clientes'
@@ -55,7 +56,7 @@ type Props = {
 }
 
 export default function AlumnoApp({ perfil, onPerfilActualizado }: Props) {
-  const [vista, setVista] = useState<Vista>('disponibles')
+  const [vista, setVista] = useRecordado<Vista>('alumna-vista', 'disponibles')
   const [turnos, setTurnos] = useState<TurnoDisponible[]>([])
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState('')

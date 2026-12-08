@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useRecordado } from '../recordar'
 import type { Perfil } from '../tipos'
 import { cerrarSesion } from '../servicios/perfil'
 import { contarComprobantesPendientes } from '../servicios/comprobantes'
@@ -38,10 +39,10 @@ const PESTAÑAS: [Vista, string][] = [
 ]
 
 export default function AdminApp({ perfil }: { perfil: Perfil }) {
-  const [vista, setVista] = useState<Vista>('hoy')
-  const [seccion, setSeccion] = useState<Seccion>('resumen')
-  const [subClientes, setSubClientes] = useState<SubClientes>('lista')
-  const [subMas, setSubMas] = useState<SubMas>('estadisticas')
+  const [vista, setVista] = useRecordado<Vista>('admin-vista', 'hoy')
+  const [seccion, setSeccion] = useRecordado<Seccion>('admin-seccion', 'resumen')
+  const [subClientes, setSubClientes] = useRecordado<SubClientes>('admin-clientes', 'lista')
+  const [subMas, setSubMas] = useRecordado<SubMas>('admin-mas', 'estadisticas')
   const [pendientes, setPendientes] = useState(0)
   const [pestañaFinanzas, setPestañaFinanzas] = useState<PestañaFinanzas>('panorama')
 

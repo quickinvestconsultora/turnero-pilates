@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useRecordado } from '../recordar'
 import type { Perfil } from '../tipos'
 import { cerrarSesion } from '../servicios/perfil'
 import { nombreCompleto } from '../personas'
@@ -45,7 +46,7 @@ export default function InstructoraApp({
   perfil: Perfil
   onPerfilActualizado: (p: Perfil) => void
 }) {
-  const [vista, setVista] = useState<Vista>('hoy')
+  const [vista, setVista] = useRecordado<Vista>('profe-vista', 'hoy')
   const [mostrarBienvenida, setMostrarBienvenida] = useState(() => !yaVioBienvenida(perfil.id))
 
   const cerrarBienvenida = () => {
