@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import type { PlantillaTurno, TurnoConReservas } from '../tipos'
 import {
   borrarPlantilla,
+  borrarTurnos,
   cambiarPlantillaActiva,
   cancelarTurnos,
   crearPlantilla,
@@ -32,6 +33,8 @@ export default function PlantillasStaff({ instructoraId }: { instructoraId?: str
   const [error, setError] = useState('')
   const [seleccion, setSeleccion] = useState<string | null>(null)
   const [mostrarAlta, setMostrarAlta] = useState(false)
+  // A quién avisar después de borrar un turno fijo con todos sus turnos.
+  const [avisoBorrado, setAvisoBorrado] = useState<Baja | null>(null)
 
   const cargar = useCallback(async () => {
     setError('')
@@ -75,6 +78,11 @@ export default function PlantillasStaff({ instructoraId }: { instructoraId?: str
           cargar()
         }}
         onCambio={cargar}
+        onBorrado={(baja) => {
+          setAvisoBorrado(baja)
+          setSeleccion(null)
+          cargar()
+        }}
       />
     )
   }
@@ -92,12 +100,14 @@ export default function PlantillasStaff({ instructoraId }: { instructoraId?: str
         <summary>Cómo funcionan los turnos fijos</summary>
         <p className="ayuda">
           Los turnos fijos <strong>quedan para siempre</strong>: se publican solos en la agenda todos los días, hasta
-          el fin del mes que viene, hasta que los desactives o los borres. Para sacar una fecha puntual (un feriado),
+          90 días adelante, hasta que los desactives o los borres. Para sacar una fecha puntual (un feriado),
           cancelá ese turno desde la Agenda; no lo borres, porque se volvería a publicar. Las{' '}
           <strong>alumnas fijas</strong> de cada horario se anotan solas en cada turno nuevo. Tocá un horario para ver
           su detalle.
         </p>
       </details>
+
+      {avisoBorrado && <AvisoBaja baja={avisoBorrado} onCerrar={() => setAvisoBorrado(null)} />}
 
       {mostrarAlta && (
         <FormAltaPlantilla
@@ -152,6 +162,78 @@ export default function PlantillasStaff({ instructoraId }: { instructoraId?: str
   )
 }
 
+// Turnos que se cancelaron o borraron y a quién hay que avisarle.
+type Baja = {
+  cantidad: number
+  personas: { nombre: string; primerNombre: string; telefono: string; fecha: string; hora: string }[]
+}
+
+function personasDe(turnos: TurnoConReservas[]): Baja['personas'] {
+  const personas: Baja['personas'] = []
+  for (const t of turnos) {
+    for (const r of t.reservas.filter((x) => x.estado === 'reservada')) {
+      if (r.perfiles) {
+        personas.push({
+          nombre: nombreCompleto(r.perfiles),
+          primerNombre: r.perfiles.nombre,
+          telefono: r.perfiles.telefono,
+          fecha: t.fecha,
+          hora: t.hora,
+        })
+      }
+    }
+    for (const i of t.reservas_invitadas ?? []) {
+      personas.push({ nombre: nombreCompleto(i), primerNombre: i.nombre, telefono: i.telefono, fecha: t.fecha, hora: t.hora })
+    }
+  }
+  return personas
+}
+
+// Una línea por persona (aunque tenga varios turnos afectados), con el aviso por WhatsApp.
+function AvisoBaja({ baja, onCerrar }: { baja: Baja; onCerrar: () => void }) {
+  const porPersona = new Map<string, Baja['personas']>()
+  for (const p of baja.personas) {
+    const clave = `${p.nombre}|${p.telefono}`
+    porPersona.set(clave, [...(porPersona.get(clave) ?? []), p])
+  }
+  return (
+    <div className="aviso-cancelacion">
+      <p>
+        <strong>
+          Se dieron de baja {baja.cantidad} turno{baja.cantidad === 1 ? '' : 's'} de este horario.
+        </strong>{' '}
+        {porPersona.size > 0 ? 'Avisale a cada una por WhatsApp:' : 'No había nadie anotada, no hay a quién avisar.'}
+      </p>
+      {porPersona.size > 0 && (
+        <ul>
+          {[...porPersona.entries()].map(([clave, suyos]) => (
+            <li key={clave}>
+              <span>
+                {suyos[0].nombre}{' '}
+                <span className="ayuda">
+                  · {suyos.length === 1 ? `${fechaCorta(suyos[0].fecha)} ${horaCorta(suyos[0].hora)}` : `${suyos.length} turnos`}
+                </span>
+              </span>
+              {suyos[0].telefono ? (
+                <EnlaceWhatsApp
+                  telefono={suyos[0].telefono}
+                  mensaje={mensajeCancelacion(suyos[0].primerNombre, suyos[0].fecha, suyos[0].hora, 'Ese horario dejó de darse')}
+                  etiqueta="Avisar"
+                />
+              ) : (
+                <span className="ayuda">sin celular</span>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      <button type="button" className="link-secundario" onClick={onCerrar}>
+        Listo, cerrar
+      </button>
+    </div>
+  )
+}
+
 // Detalle de un turno fijo: acciones, alumnas fijas y próximos turnos.
 function DetalleTurnoFijo({
   plantilla,
@@ -159,27 +241,26 @@ function DetalleTurnoFijo({
   instructoraId,
   onVolver,
   onCambio,
+  onBorrado,
 }: {
   plantilla: PlantillaTurno
   plantillas: PlantillaTurno[]
   instructoraId?: string
   onVolver: () => void
   onCambio: () => void
+  onBorrado: (baja: Baja) => void
 }) {
   const [ocupado, setOcupado] = useState(false)
   const [error, setError] = useState('')
   const [aviso, setAviso] = useState('')
   const [proximos, setProximos] = useState<TurnoConReservas[] | null>(null)
   // A quién avisar después de cancelar los próximos turnos de este horario.
-  const [avisoBaja, setAvisoBaja] = useState<{
-    cantidad: number
-    personas: { nombre: string; primerNombre: string; telefono: string; fecha: string; hora: string }[]
-  } | null>(null)
+  const [avisoBaja, setAvisoBaja] = useState<Baja | null>(null)
 
   const cargarProximos = useCallback(async () => {
     try {
-      const todos = await listarTurnosStaff({ desde: hoyIso(), instructoraId })
-      setProximos(todos.filter((t) => t.plantilla_id === plantilla.id))
+      // Todos los publicados de este horario (se publican hasta 90 días adelante).
+      setProximos(await listarTurnosStaff({ desde: hoyIso(), dias: 200, instructoraId, plantillaId: plantilla.id }))
     } catch (e) {
       setProximos([])
       setError(e instanceof Error ? e.message : 'No se pudieron cargar los próximos turnos.')
@@ -209,25 +290,20 @@ function DetalleTurnoFijo({
   // anotadas los ven como "sin efecto"; los demás dejan de verlos. Arma la lista para avisarles.
   const cancelarProximos = async () => {
     const vigentes = (proximos ?? []).filter((t) => !t.cancelado)
-    const personas: NonNullable<typeof avisoBaja>['personas'] = []
-    for (const t of vigentes) {
-      for (const r of t.reservas.filter((x) => x.estado === 'reservada')) {
-        if (r.perfiles) {
-          personas.push({
-            nombre: nombreCompleto(r.perfiles),
-            primerNombre: r.perfiles.nombre,
-            telefono: r.perfiles.telefono,
-            fecha: t.fecha,
-            hora: t.hora,
-          })
-        }
-      }
-      for (const i of t.reservas_invitadas ?? []) {
-        personas.push({ nombre: nombreCompleto(i), primerNombre: i.nombre, telefono: i.telefono, fecha: t.fecha, hora: t.hora })
-      }
-    }
     await cancelarTurnos(vigentes.map((t) => t.id))
-    setAvisoBaja({ cantidad: vigentes.length, personas })
+    setAvisoBaja({ cantidad: vigentes.length, personas: personasDe(vigentes) })
+  }
+
+  // Borra el turno fijo con todo: sus turnos futuros sin nadie se borran, los que tienen gente se
+  // cancelan (así la ven como "sin efecto") y después se borra el horario.
+  const borrarTodo = async () => {
+    const vigentes = (proximos ?? []).filter((t) => !t.cancelado)
+    const conGente = vigentes.filter((t) => t.reservas.some((r) => r.estado !== 'cancelada') || (t.reservas_invitadas?.length ?? 0) > 0)
+    const vacios = vigentes.filter((t) => !conGente.includes(t))
+    await cancelarTurnos(conGente.map((t) => t.id))
+    await borrarTurnos(vacios.map((t) => t.id))
+    await borrarPlantilla(plantilla.id)
+    onBorrado({ cantidad: vigentes.length, personas: personasDe(conGente) })
   }
 
   const cantidadProximos = (proximos ?? []).filter((t) => !t.cancelado).length
@@ -254,39 +330,7 @@ function DetalleTurnoFijo({
       {error && <p className="mensaje-error">{error}</p>}
       {aviso && <p className="mensaje-ok">{aviso}</p>}
 
-      {avisoBaja && (
-        <div className="aviso-cancelacion">
-          <p>
-            <strong>
-              Se cancelaron {avisoBaja.cantidad} turno{avisoBaja.cantidad === 1 ? '' : 's'} de este horario.
-            </strong>{' '}
-            {avisoBaja.personas.length > 0 ? 'Avisale a cada una por WhatsApp:' : 'No había nadie anotada, no hay a quién avisar.'}
-          </p>
-          {avisoBaja.personas.length > 0 && (
-            <ul>
-              {avisoBaja.personas.map((p, n) => (
-                <li key={n}>
-                  <span>
-                    {p.nombre} <span className="ayuda">· {fechaCorta(p.fecha)} {horaCorta(p.hora)}</span>
-                  </span>
-                  {p.telefono ? (
-                    <EnlaceWhatsApp
-                      telefono={p.telefono}
-                      mensaje={mensajeCancelacion(p.primerNombre, p.fecha, p.hora, 'Ese horario dejó de darse')}
-                      etiqueta="Avisar"
-                    />
-                  ) : (
-                    <span className="ayuda">sin celular</span>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-          <button type="button" className="link-secundario" onClick={() => setAvisoBaja(null)}>
-            Listo, cerrar
-          </button>
-        </div>
-      )}
+      {avisoBaja && <AvisoBaja baja={avisoBaja} onCerrar={() => setAvisoBaja(null)} />}
 
       <div className="barra-acciones">
         {(['este-mes', 'mes-que-viene'] as const).map((periodo) => (
@@ -339,23 +383,31 @@ function DetalleTurnoFijo({
           >
             Cancelar sus próximos turnos ({cantidadProximos})
           </button>
-        )}        <button
+        )}
+        <button
           type="button"
           className="link-peligro"
-          disabled={ocupado}
+          disabled={ocupado || proximos === null}
           onClick={async () => {
-            if (!confirm('Borrar el turno fijo. Los turnos ya publicados en la agenda quedan como están.')) return
+            if (proximos === null) return
+            if (
+              !confirm(
+                `¿Borrar este turno fijo con TODOS sus turnos?\n\nSe borran el horario, sus alumnas fijas y sus ${cantidadProximos} turno${cantidadProximos === 1 ? '' : 's'} publicado${cantidadProximos === 1 ? '' : 's'}. Hay ${anotadasProximas} anotada${anotadasProximas === 1 ? '' : 's'}: te muestro a quién avisar. No se puede deshacer.`,
+              )
+            ) {
+              return
+            }
             setOcupado(true)
+            setError('')
             try {
-              await borrarPlantilla(plantilla.id)
-              onVolver()
+              await borrarTodo()
             } catch (e) {
               setError(e instanceof Error ? e.message : 'No se pudo borrar.')
               setOcupado(false)
             }
           }}
         >
-          Borrar
+          Borrar todo
         </button>
       </div>
 

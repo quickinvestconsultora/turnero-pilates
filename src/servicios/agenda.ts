@@ -11,6 +11,7 @@ export async function listarTurnosStaff(opciones?: {
   desde?: string
   dias?: number
   instructoraId?: string
+  plantillaId?: string
 }): Promise<TurnoConReservas[]> {
   const desde = opciones?.desde ?? hoyIso()
   // Sin período indicado, la agenda del estudio llega hasta el fin del mes que
@@ -31,6 +32,7 @@ export async function listarTurnosStaff(opciones?: {
     // publicación automática no los vuelva a crear.
     .eq('cancelado', false)
   if (opciones?.instructoraId) consulta = consulta.eq('instructora_id', opciones.instructoraId)
+  if (opciones?.plantillaId) consulta = consulta.eq('plantilla_id', opciones.plantillaId)
 
   const { data, error } = await consulta
     .order('fecha', { ascending: true })
@@ -123,6 +125,14 @@ export async function actualizarTurno(
   cambios: Partial<{ cupo: number; instructor: string | null; nota: string | null; cancelado: boolean }>,
 ): Promise<void> {
   const { error } = await supabase.from('turnos').update(cambios).eq('id', id)
+  if (error) throw new Error(error.message)
+}
+
+// Borra turnos de la agenda (y sus reservas). Para turnos con gente conviene cancelarlos, así les
+// queda el aviso de que quedaron sin efecto.
+export async function borrarTurnos(ids: string[]): Promise<void> {
+  if (ids.length === 0) return
+  const { error } = await supabase.from('turnos').delete().in('id', ids)
   if (error) throw new Error(error.message)
 }
 
