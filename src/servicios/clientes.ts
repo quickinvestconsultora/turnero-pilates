@@ -254,6 +254,12 @@ export async function fijarVencimiento(id: string, fecha: string): Promise<void>
   if (error) throw new Error(error.message)
 }
 
+// Staff: cuántas clases por semana puede reservar la clienta (null = sin máximo).
+export async function fijarClasesPorSemana(id: string, clases: number | null): Promise<void> {
+  const { error } = await supabase.from('perfiles').update({ clases_por_semana: clases }).eq('id', id)
+  if (error) throw new Error(error.message)
+}
+
 // Staff: da de alta a una clienta que no usa la app (lo hace la función "crear-clienta").
 export async function crearClientaSinApp(datos: {
   nombre: string

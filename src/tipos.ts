@@ -16,6 +16,7 @@ export type Perfil = {
   estado_cuenta: EstadoCuenta
   pago_actualizado_en: string | null
   al_dia_hasta: string | null // 'YYYY-MM-DD': cuándo vence el abono
+  clases_por_semana?: number | null // máximo de clases por semana (null = sin máximo)
   sin_app?: boolean // no usa la app: la dio de alta y la maneja el estudio
   abono_fecha_cargada?: boolean // la fecha es real (pago o carga a mano): recién ahí se muestra
   deslinde_aceptado_en: string | null

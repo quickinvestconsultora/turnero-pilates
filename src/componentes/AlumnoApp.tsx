@@ -43,6 +43,7 @@ import type { Fija } from '../servicios/fijas'
 import AvisoPrimeraClase from './AvisoPrimeraClase'
 import MiCuenta from './MiCuenta'
 import ModalPago from './ModalPago'
+import AvisoLimiteSemanal from './AvisoLimiteSemanal'
 import PreguntaFija from './PreguntaFija'
 import TutorialAlumna from './TutorialAlumna'
 import ModalProfesora from './ModalProfesora'
@@ -63,6 +64,7 @@ export default function AlumnoApp({ perfil, onPerfilActualizado }: Props) {
   const [ocupadoId, setOcupadoId] = useState<string | null>(null)
   const [editandoPerfil, setEditandoPerfil] = useState(false)
   const [mostrandoCuenta, setMostrandoCuenta] = useState(false)
+  const [limiteSemanal, setLimiteSemanal] = useState(false)
   const [verTutorial, setVerTutorial] = useState(false)
   // La tarjeta de bienvenida al tutorial se muestra hasta que la alumna la cierra o lo abre.
   const [tarjetaTutorial, setTarjetaTutorial] = useState(() => {
@@ -164,6 +166,9 @@ export default function AlumnoApp({ perfil, onPerfilActualizado }: Props) {
       if (r.sin_cobertura.length > 0) {
         partes.push(`Tu abono no cubre el ${r.sin_cobertura.map(diaMes).join(', ')}.`)
       }
+      if (r.sin_semana && r.sin_semana.length > 0) {
+        partes.push(`Ya tenés todas tus clases de la semana del ${r.sin_semana.map(diaMes).join(', ')}.`)
+      }
       setAviso(partes.join(' '))
       await cargar()
     } catch (e) {
@@ -198,6 +203,7 @@ export default function AlumnoApp({ perfil, onPerfilActualizado }: Props) {
     } catch (e) {
       const mensaje = e instanceof Error ? e.message : 'No se pudo completar la acción.'
       if (mensaje === 'PAGO_REQUERIDO') setPagoRequerido('turno')
+      else if (mensaje === 'LIMITE_SEMANAL') setLimiteSemanal(true)
       else setError(mensaje)
     } finally {
       setOcupadoId(null)
@@ -485,6 +491,10 @@ export default function AlumnoApp({ perfil, onPerfilActualizado }: Props) {
           onCerrar={() => setPagoRequerido(false)}
           onComprobante={cargarComprobantes}
         />
+      )}
+
+      {limiteSemanal && (
+        <AvisoLimiteSemanal clases={perfil.clases_por_semana ?? null} onCerrar={() => setLimiteSemanal(false)} />
       )}
 
       {verTutorial && <TutorialAlumna onCerrar={() => setVerTutorial(false)} />}

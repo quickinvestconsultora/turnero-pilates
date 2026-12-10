@@ -141,7 +141,7 @@ Pestaña **Clientes** (staff): lista todas las alumnas registradas, con su nivel
 
 - `Prueba`: la **primera** reserva (la que sea) es gratis. De la segunda en adelante, se bloquea y le aparece una ventana pidiendo que abone.
   **Hoy la clase de prueba está apagada** (interruptor `clase_prueba_activa` en la tabla `configuracion`): se pide pago desde la primera reserva. Para volver a ofrecerla: `update public.configuracion set valor = 'true'::jsonb where clave = 'clase_prueba_activa';`.
-- **Cambios de turno:** no hay tope por mes; solo rige el margen de 2 horas antes del turno. La ficha de cada clienta muestra los cambios que hizo en el mes en curso (tabla `cambios_turnos`).
+- **Cambios de turno:** no hay tope por mes; solo rige el margen de 2 horas antes del turno. Si el estudio le cargó un máximo de clases por semana (`perfiles.clases_por_semana`, lunes a domingo), para reservar otra tiene que cancelar una de esa semana. La ficha de cada clienta muestra los cambios que hizo en el mes en curso (tabla `cambios_turnos`).
 - Si una alumna sin el mes abonado toca "reservar todo el mes", ve la ventana de pago (alias o Mercado Pago) con el motivo explicado.
 - `Debe`: siempre bloqueada, misma ventana.
 - `Al día`: reserva turnos **hasta la fecha en que vence su abono** (por defecto, el fin del mes en que se la marcó). Un turno posterior a esa fecha le muestra el cartel de pago. En los turnos que vienen de un turno fijo, además de "Reservar" ve **"Reservar los N lunes de octubre"**: la anota de una vez en todos los del mismo horario y mes que tengan lugar y entren en su abono (`reservar_serie`). Si alguno está completo o queda fuera del abono, la anota en el resto y le avisa cuáles se saltearon (no la pone en lista de espera).

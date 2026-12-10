@@ -49,6 +49,7 @@ export type ResultadoSerie = {
   ya_anotada: number
   sin_lugar: string[] // fechas 'YYYY-MM-DD' que estaban completas
   sin_cobertura: string[] // fechas posteriores al fin del abono
+  sin_semana?: string[] // fechas en que ya tiene todas sus clases de la semana
 }
 
 // Anota a la alumna en todos los turnos del mismo turno fijo dentro del mes.

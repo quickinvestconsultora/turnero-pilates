@@ -26,7 +26,7 @@ import TurnosDeAlumna from './TurnosDeAlumna'
 import TurnosComoClienta from './TurnosComoClienta'
 import CambiosDelMes from './CambiosDelMes'
 import { fijasDeAlumna, sacarTodasLasFijas } from '../servicios/fijas'
-import { desactivarAlumna, fijarVencimiento, ingresoDeAlumna, reactivarAlumna } from '../servicios/clientes'
+import { desactivarAlumna, fijarClasesPorSemana, fijarVencimiento, ingresoDeAlumna, reactivarAlumna } from '../servicios/clientes'
 import type { FijaDeAlumna } from '../servicios/fijas'
 
 const formatoPesos = (n: number) =>
@@ -312,6 +312,8 @@ export default function FichaCliente({
         </dd>
       </dl>
 
+      {!paraProfesora && <ClasesPorSemana cliente={cliente} onCambio={onCambio} />}
+
       {!paraProfesora &&
         !cliente.desactivada_en &&
         (comoClienta ? (
@@ -528,6 +530,49 @@ export default function FichaCliente({
           </button>
         </details>
       )}
+    </div>
+  )
+}
+
+// Máximo de clases por semana. Si ya las tiene reservadas, la clienta debe cancelar una para pedir otra.
+function ClasesPorSemana({ cliente, onCambio }: { cliente: Perfil; onCambio: () => void }) {
+  const [mensaje, setMensaje] = useState('')
+  const [error, setError] = useState('')
+  const [guardando, setGuardando] = useState(false)
+
+  const guardar = async (valor: string) => {
+    setError('')
+    setMensaje('')
+    setGuardando(true)
+    try {
+      await fijarClasesPorSemana(cliente.id, valor ? Number(valor) : null)
+      setMensaje('Guardado.')
+      onCambio()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'No se pudo guardar.')
+    } finally {
+      setGuardando(false)
+    }
+  }
+
+  return (
+    <div className="form-caja">
+      <label htmlFor={`clases-${cliente.id}`}>Máximo de clases por semana</label>
+      <select
+        id={`clases-${cliente.id}`}
+        value={cliente.clases_por_semana ?? ''}
+        disabled={guardando}
+        onChange={(e) => void guardar(e.target.value)}
+      >
+        <option value="">Sin máximo</option>
+        {[1, 2, 3, 4, 5, 6, 7].map((n) => (
+          <option key={n} value={n}>
+            {n} {n === 1 ? 'clase' : 'clases'}
+          </option>
+        ))}
+      </select>
+      {error && <p className="mensaje-error">{error}</p>}
+      {mensaje && <p className="mensaje-ok">{mensaje}</p>}
     </div>
   )
 }
