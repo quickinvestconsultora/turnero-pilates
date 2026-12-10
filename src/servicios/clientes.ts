@@ -1,5 +1,5 @@
 import { supabase } from '../lib/supabase'
-import type {
+import type { CambioTurno,
   EstadoAsistencia,
   EstadoCuenta,
   ItemHistorial,
@@ -82,6 +82,21 @@ export async function listarHistorial(alumnaId: string): Promise<ItemHistorial[]
       asistencia: f.asistencia,
     }))
     .sort((a, b) => (b.fecha + b.hora).localeCompare(a.fecha + a.hora))
+}
+
+// Lo que la clienta reservó o canceló por su cuenta en el mes en curso, lo último primero.
+export async function listarCambiosDelMes(alumnaId: string): Promise<CambioTurno[]> {
+  const hoy = new Date()
+  const desde = new Date(hoy.getFullYear(), hoy.getMonth(), 1)
+  const { data, error } = await supabase
+    .from('cambios_turnos')
+    .select('id, accion, fecha, hora, creado_en')
+    .eq('alumna_id', alumnaId)
+    .gte('creado_en', desde.toISOString())
+    .order('creado_en', { ascending: false })
+
+  if (error) throw new Error(error.message)
+  return data ?? []
 }
 
 // Cambia el estado a "prueba" o "debe" (sin fecha de abono). Pasar a "al día"

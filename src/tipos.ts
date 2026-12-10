@@ -98,6 +98,15 @@ export type ItemHistorial = {
   asistencia: EstadoAsistencia | null
 }
 
+// Movimiento que hizo la propia clienta en sus turnos (ver CambiosDelMes).
+export type CambioTurno = {
+  id: string
+  accion: 'reservo' | 'cancelo'
+  fecha: string
+  hora: string
+  creado_en: string
+}
+
 // Persona anotada en un turno por la profesora o el staff, sin cuenta todavía.
 export type Invitada = {
   id: string

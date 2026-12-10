@@ -43,7 +43,6 @@ import type { Fija } from '../servicios/fijas'
 import AvisoPrimeraClase from './AvisoPrimeraClase'
 import MiCuenta from './MiCuenta'
 import ModalPago from './ModalPago'
-import AvisoLimiteCambios from './AvisoLimiteCambios'
 import PreguntaFija from './PreguntaFija'
 import TutorialAlumna from './TutorialAlumna'
 import ModalProfesora from './ModalProfesora'
@@ -64,7 +63,6 @@ export default function AlumnoApp({ perfil, onPerfilActualizado }: Props) {
   const [ocupadoId, setOcupadoId] = useState<string | null>(null)
   const [editandoPerfil, setEditandoPerfil] = useState(false)
   const [mostrandoCuenta, setMostrandoCuenta] = useState(false)
-  const [limiteCambios, setLimiteCambios] = useState(false)
   const [verTutorial, setVerTutorial] = useState(false)
   // La tarjeta de bienvenida al tutorial se muestra hasta que la alumna la cierra o lo abre.
   const [tarjetaTutorial, setTarjetaTutorial] = useState(() => {
@@ -200,7 +198,6 @@ export default function AlumnoApp({ perfil, onPerfilActualizado }: Props) {
     } catch (e) {
       const mensaje = e instanceof Error ? e.message : 'No se pudo completar la acción.'
       if (mensaje === 'PAGO_REQUERIDO') setPagoRequerido('turno')
-      else if (mensaje.startsWith('Superaste el límite')) setLimiteCambios(true)
       else setError(mensaje)
     } finally {
       setOcupadoId(null)
@@ -489,8 +486,6 @@ export default function AlumnoApp({ perfil, onPerfilActualizado }: Props) {
           onComprobante={cargarComprobantes}
         />
       )}
-
-      {limiteCambios && <AvisoLimiteCambios onCerrar={() => setLimiteCambios(false)} />}
 
       {verTutorial && <TutorialAlumna onCerrar={() => setVerTutorial(false)} />}
 

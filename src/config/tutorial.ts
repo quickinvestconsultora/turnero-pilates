@@ -4,7 +4,6 @@
 //
 // Reglas que mencionan los textos y que viven en otro lado (si las cambiás, cambiá también acá):
 //   - Cancelar hasta 2 horas antes ........ HORAS_LIMITE_CANCELAR (src/servicios/turnos.ts)
-//   - 3 cancelaciones por mes .............. clave 'cambios_por_mes' de la tabla configuracion
 //   - Formas de pago y precios ............. src/config/pagos.ts y src/config/precios.ts
 
 export type ApartadoTutorial = {
@@ -38,8 +37,6 @@ export const TUTORIAL: ApartadoTutorial[] = [
     pasos: [
       'Entrá a "Mis turnos" y tocá "Cancelar" en el turno que no podés usar.',
       'Podés cancelar hasta 2 horas antes del turno. Después de ese momento ya no se puede desde la app: escribile al estudio.',
-      'Podés cancelar hasta 3 turnos por mes. Cuando llegás al límite, te avisamos y el turno se mantiene.',
-      'Salir de una lista de espera no cuenta como cancelación.',
       'Para cambiar de horario, cancelá el turno y reservá otro.',
     ],
   },

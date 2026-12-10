@@ -24,6 +24,7 @@ import { fechaCorta, horaCorta, hoyIso } from '../fechas'
 import { sumarUnMes } from '../cuenta'
 import TurnosDeAlumna from './TurnosDeAlumna'
 import TurnosComoClienta from './TurnosComoClienta'
+import CambiosDelMes from './CambiosDelMes'
 import { fijasDeAlumna, sacarTodasLasFijas } from '../servicios/fijas'
 import { desactivarAlumna, fijarVencimiento, ingresoDeAlumna, reactivarAlumna } from '../servicios/clientes'
 import type { FijaDeAlumna } from '../servicios/fijas'
@@ -369,6 +370,8 @@ export default function FichaCliente({
           {avisoFijas && <p className="mensaje-ok">{avisoFijas}</p>}
         </>
       )}
+
+      {!paraProfesora && <CambiosDelMes alumnaId={cliente.id} />}
 
       <h3>Documentos</h3>
       <DocumentosAlumna alumnaId={cliente.id} puedeEditar={!paraProfesora} />

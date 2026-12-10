@@ -464,13 +464,6 @@ insert into public.configuracion (clave, valor)
 values ('clase_prueba_activa', 'false'::jsonb)
 on conflict (clave) do nothing;
 
--- Cuántos turnos puede cancelar o cambiar una alumna por mes (cuenta por el mes del
--- turno). Se cambia con:
---   update public.configuracion set valor = '4'::jsonb where clave = 'cambios_por_mes';
-insert into public.configuracion (clave, valor)
-values ('cambios_por_mes', '3'::jsonb)
-on conflict (clave) do nothing;
-
 -- ¿Hace falta tener el pago al día para reservar? Hoy NO (false): las alumnas reservan, quedan
 -- fijas y se anotan solas sin importar si pagaron; el cobro lo controla el estudio. Para volver a
 -- exigirlo:
@@ -1296,9 +1289,6 @@ as $$
 declare
   v_turno         public.turnos;
   v_estado_previo text;
-  v_rol           text;
-  v_limite        int;
-  v_cambios       int;
 begin
   if auth.uid() is null then
     raise exception 'Necesitás iniciar sesión.';
@@ -1328,27 +1318,6 @@ begin
     raise exception 'Ya no se puede cancelar: faltan menos de 2 horas para el turno. Escribile al estudio.';
   end if;
 
-  -- Tope de cambios por mes (solo alumnas, y solo por lugares confirmados: dejar la lista
-  -- de espera no cuenta). Cuentan los turnos que ya canceló del mismo mes que este.
-  select rol into v_rol from public.perfiles where id = auth.uid();
-  if v_rol = 'alumno' and v_estado_previo = 'reservada' then
-    v_limite := coalesce(
-      (select (c.valor #>> '{}')::int from public.configuracion c where c.clave = 'cambios_por_mes'),
-      3
-    );
-    select count(*) into v_cambios
-    from public.reservas r
-    join public.turnos t on t.id = r.turno_id
-    where r.alumno_id = auth.uid()
-      and r.estado = 'cancelada'
-      and r.cancelada_por_alumna
-      and r.turno_id <> p_turno_id
-      and date_trunc('month', t.fecha) = date_trunc('month', v_turno.fecha);
-    if v_cambios >= v_limite then
-      raise exception 'Superaste el límite de % cambios de turno por mes. Escribile al estudio si necesitás cambiar este.', v_limite;
-    end if;
-  end if;
-
   -- Si liberó un lugar "de verdad", el trigger promover_lista_espera sube
   -- solo a la primera de la lista de espera.
   update public.reservas
@@ -1357,6 +1326,71 @@ begin
   where turno_id = p_turno_id and alumno_id = auth.uid();
 end;
 $$;
+
+-- --- Cambios que hace cada clienta en sus turnos -----------------------------
+-- La tabla reservas guarda solo cómo quedó cada turno; acá se anota cada movimiento que hace
+-- la propia clienta (se anota o cancela), para verlo en su ficha. Lo que hace el estudio por
+-- ella no cuenta. La ficha muestra solo el mes en curso.
+create table if not exists public.cambios_turnos (
+  id        uuid primary key default gen_random_uuid(),
+  alumna_id uuid not null references public.perfiles (id) on delete cascade,
+  accion    text not null check (accion in ('reservo', 'cancelo')),
+  -- Copia del turno: si después se borra, el movimiento se sigue viendo.
+  fecha     date not null,
+  hora      time not null,
+  creado_en timestamptz not null default now()
+);
+
+create index if not exists cambios_turnos_alumna_idx on public.cambios_turnos (alumna_id, creado_en desc);
+
+alter table public.cambios_turnos enable row level security;
+
+-- Solo lo lee el estudio; escribe únicamente el trigger de abajo.
+drop policy if exists cambios_turnos_staff_ve on public.cambios_turnos;
+create policy cambios_turnos_staff_ve on public.cambios_turnos
+  for select using (public.es_staff());
+
+revoke all on public.cambios_turnos from anon, authenticated;
+grant select on public.cambios_turnos to authenticated;
+
+create or replace function public.trg_registrar_cambio_turno()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_accion text;
+begin
+  if auth.uid() is distinct from new.alumno_id then
+    return new; -- lo hizo el estudio o un proceso automático
+  end if;
+
+  if new.estado = 'reservada' and (tg_op = 'INSERT' or old.estado <> 'reservada') then
+    v_accion := 'reservo';
+  elsif tg_op = 'UPDATE' and old.estado = 'reservada' and new.estado = 'cancelada' then
+    v_accion := 'cancelo';
+  else
+    return new; -- la lista de espera no cuenta
+  end if;
+
+  begin
+    insert into public.cambios_turnos (alumna_id, accion, fecha, hora)
+    select new.alumno_id, v_accion, t.fecha, t.hora
+    from public.turnos t where t.id = new.turno_id;
+  exception when others then
+    null; -- un problema con el historial no puede frenar la reserva ni la cancelación
+  end;
+  return new;
+end;
+$$;
+
+revoke execute on function public.trg_registrar_cambio_turno() from public, anon, authenticated;
+
+drop trigger if exists registrar_cambio_turno on public.reservas;
+create trigger registrar_cambio_turno
+  after insert or update of estado on public.reservas
+  for each row execute function public.trg_registrar_cambio_turno();
 
 -- --- Lista de espera: subir a la primera cuando se libera un lugar ---------------
 -- Lo dispara cualquier baja de un lugar confirmado: la alumna que cancela, el
