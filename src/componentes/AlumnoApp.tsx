@@ -38,7 +38,7 @@ import InstalarApp from './InstalarApp'
 import { TarjetaNotificaciones } from './Notificaciones'
 import AgregarAlCalendario from './AgregarAlCalendario'
 import { descargarIcs } from '../calendario'
-import { dejarFija, fijarAlumna, misFijas } from '../servicios/fijas'
+import { dejarFijaYTurnos, fijarAlumna, misFijas } from '../servicios/fijas'
 import type { Fija } from '../servicios/fijas'
 import AvisoPrimeraClase from './AvisoPrimeraClase'
 import MiCuenta from './MiCuenta'
@@ -244,12 +244,25 @@ export default function AlumnoApp({ perfil, onPerfilActualizado }: Props) {
   }
 
   const sacarFija = async (f: Fija) => {
-    if (!window.confirm(`¿Dejar de ser fija los ${NOMBRE_DIA[f.dia_semana].toLowerCase()} a las ${horaCorta(f.hora)}? Tus reservas ya hechas se mantienen.`)) return
+    const horario = `los ${NOMBRE_DIA[f.dia_semana].toLowerCase()} a las ${horaCorta(f.hora)}`
+    if (
+      !window.confirm(
+        `¿Dejar de ser fija ${horario}?\n\nSe cancelan TODOS tus próximos turnos de ese horario ` +
+          `y vas a tener que elegir tus clases una por una.`,
+      )
+    ) {
+      return
+    }
     setError('')
     setAviso('')
     try {
-      await dejarFija(perfil.id, f.plantilla_id)
-      await cargarFijas()
+      const r = await dejarFijaYTurnos(f.plantilla_id)
+      await Promise.all([cargar(), cargarFijas()])
+      setAviso(
+        `Listo: ya no sos fija ${horario}.` +
+          (r.cancelados > 0 ? ` Se ${r.cancelados === 1 ? 'canceló 1 turno' : `cancelaron ${r.cancelados} turnos`}.` : '') +
+          (r.quedan > 0 ? ' El turno al que le faltan menos de 2 horas se mantiene.' : ''),
+      )
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo completar la acción.')
     }

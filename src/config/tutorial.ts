@@ -28,7 +28,7 @@ export const TUTORIAL: ApartadoTutorial[] = [
       'Si decís que sí, te anotamos sola todas las semanas en ese día y horario, mientras haya lugar.',
       'Si un día no podés venir, cancelás solo ese turno y el resto sigue igual.',
       'En "Mis turnos" ves tus turnos fijos de los próximos 90 días.',
-      'Para dejar de ser fija: Mis turnos → "Mis horarios fijos" → "Dejar de ser fija".',
+      'Para dejar de ser fija: Mis turnos → "Mis horarios fijos" → "Dejar de ser fija". Se cancelan todos tus próximos turnos de ese horario.',
       'También podés reservar todos los turnos del mes de un mismo horario con el botón "Reservar los ... de [mes]".',
     ],
   },

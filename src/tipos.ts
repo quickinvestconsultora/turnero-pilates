@@ -102,7 +102,7 @@ export type ItemHistorial = {
 // Movimiento que hizo la propia clienta en sus turnos (ver CambiosDelMes).
 export type CambioTurno = {
   id: string
-  accion: 'reservo' | 'cancelo'
+  accion: 'reservo' | 'cancelo' | 'dejo_fija'
   fecha: string
   hora: string
   creado_en: string

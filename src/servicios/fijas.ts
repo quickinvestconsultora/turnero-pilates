@@ -30,6 +30,14 @@ export async function dejarFija(alumnaId: string, plantillaId: string): Promise<
   if (error) throw new Error(error.message)
 }
 
+// La alumna deja de ser fija y se cancelan todos sus próximos turnos de ese horario.
+// `quedan`: los que se mantienen porque faltan menos de 2 horas.
+export async function dejarFijaYTurnos(plantillaId: string): Promise<{ cancelados: number; quedan: number }> {
+  const { data, error } = await supabase.rpc('dejar_fija_y_turnos', { p_plantilla_id: plantillaId })
+  if (error) throw new Error(error.message)
+  return data as { cancelados: number; quedan: number }
+}
+
 export type FijaDePlantilla = {
   alumna_id: string
   nombre: string

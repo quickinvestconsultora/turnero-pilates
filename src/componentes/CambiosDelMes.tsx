@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { CambioTurno } from '../tipos'
 import { listarCambiosDelMes } from '../servicios/clientes'
-import { fechaCorta, horaCorta, hoyIso, isoLocal, nombreMes } from '../fechas'
+import { diaSemanaPlural, fechaCorta, horaCorta, hoyIso, isoLocal, nombreMes } from '../fechas'
 
 // En la ficha, para el estudio: lo que la clienta reservó o canceló por su cuenta este mes.
 // Al empezar un mes nuevo la lista arranca vacía.
@@ -41,8 +41,10 @@ export default function CambiosDelMes({ alumnaId }: { alumnaId: string }) {
               {cambios.map((c) => (
                 <li key={c.id}>
                   <span>
-                    {c.accion === 'cancelo' ? 'Canceló' : 'Reservó'} el turno del {fechaCorta(c.fecha)} ·{' '}
-                    {horaCorta(c.hora)}
+                    {c.accion === 'dejo_fija'
+                      ? `Dejó de ser fija los ${diaSemanaPlural(c.fecha)}`
+                      : `${c.accion === 'cancelo' ? 'Canceló' : 'Reservó'} el turno del ${fechaCorta(c.fecha)}`}{' '}
+                    · {horaCorta(c.hora)}
                   </span>
                   <span className="ayuda">el {fechaCorta(isoLocal(new Date(c.creado_en)))}</span>
                 </li>
