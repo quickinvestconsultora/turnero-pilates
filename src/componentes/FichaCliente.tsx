@@ -534,7 +534,8 @@ export default function FichaCliente({
   )
 }
 
-// Máximo de clases por semana. Si ya las tiene reservadas, la clienta debe cancelar una para pedir otra.
+// Clases por semana de su plan. El tope es por mes (x4): si ya las tiene reservadas, la clienta debe
+// cancelar una de ese mes para pedir otra.
 function ClasesPorSemana({ cliente, onCambio }: { cliente: Perfil; onCambio: () => void }) {
   const [mensaje, setMensaje] = useState('')
   const [error, setError] = useState('')
@@ -557,7 +558,7 @@ function ClasesPorSemana({ cliente, onCambio }: { cliente: Perfil; onCambio: () 
 
   return (
     <div className="form-caja">
-      <label htmlFor={`clases-${cliente.id}`}>Máximo de clases por semana</label>
+      <label htmlFor={`clases-${cliente.id}`}>Clases por semana de su plan</label>
       <select
         id={`clases-${cliente.id}`}
         value={cliente.clases_por_semana ?? ''}
@@ -571,6 +572,11 @@ function ClasesPorSemana({ cliente, onCambio }: { cliente: Perfil; onCambio: () 
           </option>
         ))}
       </select>
+      <p className="ayuda">
+        {cliente.clases_por_semana
+          ? `Puede tener hasta ${cliente.clases_por_semana * 4} clases por mes, repartidas en las semanas como quiera.`
+          : 'Sin máximo: puede reservar las que quiera.'}
+      </p>
       {error && <p className="mensaje-error">{error}</p>}
       {mensaje && <p className="mensaje-ok">{mensaje}</p>}
     </div>

@@ -2966,3 +2966,40 @@ label {
   text-decoration: underline;
   font-size: 13px;
 }
+
+/* ---- Turnos fijos en tarjetas ---- */
+.tarjetas-fijos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (min-width: 700px) {
+  .tarjetas-fijos {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.tarjeta-fijo {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 10px 12px;
+  background: var(--superficie);
+  color: var(--texto);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  font-weight: 400;
+  letter-spacing: normal;
+  text-align: left;
+  font-size: 14px;
+}
+
+.tarjeta-fijo:hover {
+  border-color: var(--acento);
+}
+
+.tarjeta-fijo--inactivo {
+  opacity: 0.6;
+}

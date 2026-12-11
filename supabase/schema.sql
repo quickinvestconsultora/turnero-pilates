@@ -1338,8 +1338,8 @@ end;
 $$;
 
 -- --- Máximo de clases por semana ---------------------------------------------
--- ¿Anotarse en este turno la haría pasar de sus clases semanales? Cuentan las clases en que
--- está anotada o en lista de espera en esa semana (de lunes a domingo), hayan pasado o no.
+-- ¿Anotarse en este turno la haría pasar de sus clases del mes (clases por semana x 4)? Cuentan las
+-- clases en que está anotada o en lista de espera en el mes del turno, hayan pasado o no.
 -- No cuentan las que canceló ella ni las que canceló el estudio. Interna.
 create or replace function public.supera_clases_semana(p_alumna uuid, p_turno uuid)
 returns boolean
@@ -1357,6 +1357,9 @@ begin
   if v_max is null then
     return false;
   end if;
+  -- El tope es por MES: las clases por semana de su plan por 4 (2 por semana = 8 por mes, 3 = 12),
+  -- que puede repartir en las semanas como quiera.
+  v_max := v_max * 4;
 
   select fecha into v_fecha from public.turnos where id = p_turno;
 
@@ -1367,7 +1370,7 @@ begin
     and r.turno_id <> p_turno
     and r.estado in ('reservada', 'lista_espera')
     and not t.cancelado
-    and date_trunc('week', t.fecha) = date_trunc('week', v_fecha);
+    and date_trunc('month', t.fecha) = date_trunc('month', v_fecha);
 
   return v_n >= v_max;
 end;
@@ -2537,6 +2540,18 @@ begin
      and not (public.es_instructora() and v_pl.instructora_id = auth.uid()) then
     raise exception 'No tenés permiso para generar turnos de este turno fijo.';
   end if;
+
+  -- Los turnos cancelados de un horario que ya no existe (desactivado o borrado) ocupaban el lugar
+  -- (la sala es una sola: un turno por fecha y hora) y no dejaban publicar el horario nuevo. Se
+  -- reemplazan. Los cancelados con motivo (feriados) y los cancelados sueltos de este mismo horario
+  -- se respetan.
+  delete from public.turnos t
+  where t.cancelado
+    and t.motivo_cancelacion is null
+    and t.plantilla_id is distinct from v_pl.id
+    and t.hora = v_pl.hora
+    and t.fecha between p_desde and p_hasta
+    and extract(dow from t.fecha)::int = v_pl.dia_semana;
 
   v_fecha := p_desde;
   while v_fecha <= p_hasta loop
@@ -4205,6 +4220,17 @@ declare
   );
   v_n   integer;
 begin
+  -- Igual que en generar_turnos: un cancelado de un horario que ya no existe no debe tapar al nuevo.
+  delete from public.turnos t
+  using public.plantillas_turno pl
+  where pl.activa
+    and t.cancelado
+    and t.motivo_cancelacion is null
+    and t.plantilla_id is distinct from pl.id
+    and t.hora = pl.hora
+    and extract(dow from t.fecha)::int = pl.dia_semana
+    and t.fecha between v_hoy and v_fin;
+
   insert into public.turnos (fecha, hora, duracion_min, cupo, instructor, instructora_id, plantilla_id)
   select d::date, pl.hora, pl.duracion_min, pl.cupo, pl.instructor, pl.instructora_id, pl.id
   from public.plantillas_turno pl

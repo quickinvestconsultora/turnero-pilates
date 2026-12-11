@@ -1,4 +1,4 @@
-// Cartel que sale cuando la clienta ya tiene todas sus clases de la semana y quiere otra (lo
+// Cartel que sale cuando la clienta ya tiene todas sus clases del mes y quiere otra (lo
 // controla el trigger limite_semanal, en supabase/schema.sql).
 export default function AvisoLimiteSemanal({
   clases,
@@ -10,14 +10,15 @@ export default function AvisoLimiteSemanal({
   return (
     <div className="modal-fondo" onClick={onCerrar}>
       <div className="modal" onClick={(e) => e.stopPropagation()}>
-        <h2>Ya tenés todas tus clases de esa semana</h2>
+        <h2>Ya tenés todas tus clases de ese mes</h2>
         <p className="subtitulo">
           {clases ? (
             <>
-              Tu plan es de <strong>{clases === 1 ? '1 clase' : `${clases} clases`} por semana</strong>.{' '}
+              Tu plan es de <strong>{clases === 1 ? '1 clase' : `${clases} clases`} por semana</strong>, o sea{' '}
+              <strong>{clases * 4} por mes</strong>, que podés repartir en las semanas como quieras.{' '}
             </>
           ) : null}
-          Para reservar este turno, primero cancelá otro de esa misma semana desde "Mis turnos".
+          Para reservar este turno, primero cancelá otro de ese mismo mes desde "Mis turnos".
         </p>
         <p className="ayuda">La lista de espera también cuenta como una clase.</p>
         <div className="modal-botones">

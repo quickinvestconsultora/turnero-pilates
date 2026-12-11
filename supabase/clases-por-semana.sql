@@ -30,6 +30,9 @@ begin
   if v_max is null then
     return false;
   end if;
+  -- El tope es por MES: las clases por semana de su plan por 4 (2 por semana = 8 por mes, 3 = 12),
+  -- que puede repartir en las semanas como quiera.
+  v_max := v_max * 4;
 
   select fecha into v_fecha from public.turnos where id = p_turno;
 
@@ -40,7 +43,7 @@ begin
     and r.turno_id <> p_turno
     and r.estado in ('reservada', 'lista_espera')
     and not t.cancelado
-    and date_trunc('week', t.fecha) = date_trunc('week', v_fecha);
+    and date_trunc('month', t.fecha) = date_trunc('month', v_fecha);
 
   return v_n >= v_max;
 end;

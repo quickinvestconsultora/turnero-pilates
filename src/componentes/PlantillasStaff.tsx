@@ -16,6 +16,7 @@ import { contarFijasPorPlantilla } from '../servicios/fijas'
 import { NOMBRE_DIA, fechaCorta, horaCorta, hoyIso } from '../fechas'
 import { nombreCompleto } from '../personas'
 import { mensajeCancelacion } from '../whatsapp'
+import { useRecordado } from '../recordar'
 import EnlaceWhatsApp from './EnlaceWhatsApp'
 import CampoProfesora from './CampoProfesora'
 import AlumnasFijas from './AlumnasFijas'
@@ -34,6 +35,7 @@ export default function PlantillasStaff({ instructoraId }: { instructoraId?: str
   const [error, setError] = useState('')
   const [seleccion, setSeleccion] = useState<string | null>(null)
   const [mostrarAlta, setMostrarAlta] = useState(false)
+  const [vista, setVista] = useRecordado<'listado' | 'tarjetas'>('fijos-vista', 'listado')
   // A quién avisar después de borrar un turno fijo con todos sus turnos.
   const [avisoBorrado, setAvisoBorrado] = useState<Baja | null>(null)
   // Qué pasó al agregar un horario nuevo (cuántos turnos se publicaron).
@@ -94,9 +96,18 @@ export default function PlantillasStaff({ instructoraId }: { instructoraId?: str
     <div>
       <div className="fila-titulo">
         <h2>Turnos fijos semanales</h2>
-        <button type="button" className="link-secundario" onClick={() => setMostrarAlta((v) => !v)}>
-          {mostrarAlta ? 'Cerrar' : '+ Nuevo'}
-        </button>
+        <div className="barra-acciones">
+          <button
+            type="button"
+            className="link-secundario"
+            onClick={() => setVista(vista === 'listado' ? 'tarjetas' : 'listado')}
+          >
+            {vista === 'listado' ? 'Ver en tarjetas' : 'Ver en listado'}
+          </button>
+          <button type="button" className="link-secundario" onClick={() => setMostrarAlta((v) => !v)}>
+            {mostrarAlta ? 'Cerrar' : '+ Nuevo'}
+          </button>
+        </div>
       </div>
 
       <details className="ayuda-plegable">
@@ -135,6 +146,26 @@ export default function PlantillasStaff({ instructoraId }: { instructoraId?: str
           {porDia.map((g) => (
             <section key={g.dia} className="grupo-fijo">
               <h3>{NOMBRE_DIA[g.dia]}</h3>
+              {vista === 'tarjetas' ? (
+                <div className="tarjetas-fijos">
+                  {g.items.map((p) => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      className={p.activa ? 'tarjeta-fijo' : 'tarjeta-fijo tarjeta-fijo--inactivo'}
+                      onClick={() => setSeleccion(p.id)}
+                    >
+                      <span className="fila-fijo-hora">{horaCorta(p.hora)}</span>
+                      <span>{p.instructor ? p.instructor : 'Sin profesora'}</span>
+                      <span className="ayuda">
+                        cupo {p.cupo}
+                        {!instructoraId && ` · ${fijas[p.id] ?? 0} fija${(fijas[p.id] ?? 0) === 1 ? '' : 's'}`}
+                        {!p.activa && ' · inactivo'}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              ) : (
               <ul>
                 {g.items.map((p) => (
                   <li key={p.id}>
@@ -159,6 +190,7 @@ export default function PlantillasStaff({ instructoraId }: { instructoraId?: str
                   </li>
                 ))}
               </ul>
+              )}
             </section>
           ))}
         </div>

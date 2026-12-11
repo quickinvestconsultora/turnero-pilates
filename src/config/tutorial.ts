@@ -38,7 +38,7 @@ export const TUTORIAL: ApartadoTutorial[] = [
       'Entrá a "Mis turnos" y tocá "Cancelar" en el turno que no podés usar.',
       'Podés cancelar hasta 2 horas antes del turno. Después de ese momento ya no se puede desde la app: escribile al estudio.',
       'Para cambiar de horario, cancelá el turno y reservá otro.',
-      'Si tu plan tiene un máximo de clases por semana y ya las reservaste, cancelá una de esa semana para poder pedir otra.',
+      'Tu plan tiene un máximo de clases por mes (las de la semana por 4: con 2 por semana son 8 por mes), y las podés repartir en las semanas como quieras. Si ya las reservaste todas, cancelá una de ese mes para poder pedir otra.',
     ],
   },
   {
