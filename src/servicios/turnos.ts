@@ -1,6 +1,6 @@
 import { supabase } from '../lib/supabase'
 import type { TurnoDisponible } from '../tipos'
-import { finDeMes, hoyIso, sumarDias } from '../fechas'
+import { finDeMes, hoyIso, inicioDeMes, sumarDias } from '../fechas'
 
 // Se traen los turnos de los próximos 90 días: en "Mis turnos" la alumna ve sus turnos fijos de
 // todo ese período (aunque todavía no haya pagado esos meses).
@@ -63,6 +63,30 @@ export async function reservarSerie(turnoId: string): Promise<ResultadoSerie> {
 export async function marcarPromocionVista(turnoId: string): Promise<void> {
   const { error } = await supabase.rpc('marcar_promocion_vista', { p_turno_id: turnoId })
   if (error) throw new Error(limpiarError(error.message))
+}
+
+// Pasa su lugar de un turno a otro de una vez (si el nuevo no se puede tomar, conserva el que tenía).
+export async function cambiarTurno(viejoId: string, nuevoId: string): Promise<void> {
+  const { error } = await supabase.rpc('cambiar_turno', { p_viejo: viejoId, p_nuevo: nuevoId })
+  if (error) throw new Error(limpiarError(error.message))
+}
+
+// Cuántas clases tiene anotadas en cada mes (desde el mes actual): las que ya tuvo, las que viene y
+// las de lista de espera. No cuentan las canceladas.
+export async function clasesPorMes(): Promise<{ mes: string; usadas: number }[]> {
+  const { data, error } = await supabase
+    .from('reservas')
+    .select('estado, turnos!inner ( fecha, cancelado )')
+    .in('estado', ['reservada', 'lista_espera'])
+    .eq('turnos.cancelado', false)
+    .gte('turnos.fecha', inicioDeMes(hoyIso()))
+  if (error) throw new Error(error.message)
+  const cuenta = new Map<string, number>()
+  for (const r of (data ?? []) as unknown as { turnos: { fecha: string } }[]) {
+    const mes = r.turnos.fecha.slice(0, 7)
+    cuenta.set(mes, (cuenta.get(mes) ?? 0) + 1)
+  }
+  return [...cuenta.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([mes, usadas]) => ({ mes, usadas }))
 }
 
 export async function cancelar(turnoId: string): Promise<void> {

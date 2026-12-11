@@ -13,6 +13,8 @@ import {
   marcarPromocionVista,
   reservarSerie,
   HORAS_LIMITE_CANCELAR,
+  cambiarTurno,
+  clasesPorMes,
   hastaDisponibles,
 } from '../servicios/turnos'
 import {
@@ -45,6 +47,8 @@ import MiCuenta from './MiCuenta'
 import ModalPago from './ModalPago'
 import AvisoLimiteSemanal from './AvisoLimiteSemanal'
 import PreguntaFija from './PreguntaFija'
+import CambiarTurno from './CambiarTurno'
+import ContadorClases from './ContadorClases'
 import TutorialAlumna from './TutorialAlumna'
 import ModalProfesora from './ModalProfesora'
 
@@ -65,6 +69,9 @@ export default function AlumnoApp({ perfil, onPerfilActualizado }: Props) {
   const [editandoPerfil, setEditandoPerfil] = useState(false)
   const [mostrandoCuenta, setMostrandoCuenta] = useState(false)
   const [limiteSemanal, setLimiteSemanal] = useState(false)
+  // Turno que la alumna quiere pasar a otro horario.
+  const [cambiando, setCambiando] = useState<TurnoDisponible | null>(null)
+  const [clasesMes, setClasesMes] = useState<{ mes: string; usadas: number }[]>([])
   const [verTutorial, setVerTutorial] = useState(false)
   // La tarjeta de bienvenida al tutorial se muestra hasta que la alumna la cierra o lo abre.
   const [tarjetaTutorial, setTarjetaTutorial] = useState(() => {
@@ -137,6 +144,10 @@ export default function AlumnoApp({ perfil, onPerfilActualizado }: Props) {
     setError('')
     try {
       setTurnos(await listarTurnos())
+      // El contador es un extra: si falla, el resto de la pantalla sigue igual.
+      clasesPorMes()
+        .then(setClasesMes)
+        .catch(() => setClasesMes([]))
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudieron cargar los turnos.')
     } finally {
@@ -204,6 +215,27 @@ export default function AlumnoApp({ perfil, onPerfilActualizado }: Props) {
       const mensaje = e instanceof Error ? e.message : 'No se pudo completar la acción.'
       if (mensaje === 'PAGO_REQUERIDO') setPagoRequerido('turno')
       else if (mensaje === 'LIMITE_SEMANAL') setLimiteSemanal(true)
+      else setError(mensaje)
+    } finally {
+      setOcupadoId(null)
+    }
+  }
+
+  const confirmarCambio = async (nuevoId: string) => {
+    if (!cambiando) return
+    setOcupadoId(cambiando.id)
+    setError('')
+    setAviso('')
+    try {
+      const nuevo = turnos.find((t) => t.id === nuevoId)
+      await cambiarTurno(cambiando.id, nuevoId)
+      setCambiando(null)
+      setAviso(nuevo ? `Listo: cambiaste tu turno al ${encabezadoDiaCorto(nuevo.fecha)} a las ${horaCorta(nuevo.hora)}.` : 'Listo: cambiaste tu turno.')
+      await cargar()
+    } catch (e) {
+      const mensaje = e instanceof Error ? e.message : 'No se pudo cambiar el turno.'
+      setCambiando(null)
+      if (mensaje === 'LIMITE_SEMANAL') setLimiteSemanal(true)
       else setError(mensaje)
     } finally {
       setOcupadoId(null)
@@ -408,6 +440,8 @@ export default function AlumnoApp({ perfil, onPerfilActualizado }: Props) {
       <InstalarApp />
       <TarjetaNotificaciones />
 
+      <ContadorClases meses={clasesMes} clasesPorSemana={perfil.clases_por_semana} />
+
       <nav className="tabs">
         <button
           type="button"
@@ -480,6 +514,8 @@ export default function AlumnoApp({ perfil, onPerfilActualizado }: Props) {
             onReservarSerie={accionSerie}
             onReservar={(t) => accion(t, 'reservar')}
             onCancelar={(t) => accion(t, 'cancelar')}
+            onCambiar={setCambiando}
+            abrirTodos={vista === 'mios'}
           />
         )}
       </main>
@@ -503,6 +539,16 @@ export default function AlumnoApp({ perfil, onPerfilActualizado }: Props) {
           motivo={pagoRequerido}
           onCerrar={() => setPagoRequerido(false)}
           onComprobante={cargarComprobantes}
+        />
+      )}
+
+      {cambiando && (
+        <CambiarTurno
+          actual={cambiando}
+          opciones={disponibles.filter((t) => t.id !== cambiando.id && !t.cancelado && !t.mi_estado && Number(t.ocupados) < t.cupo)}
+          ocupado={ocupadoId === cambiando.id}
+          onConfirmar={(id) => void confirmarCambio(id)}
+          onCerrar={() => setCambiando(null)}
         />
       )}
 
@@ -554,6 +600,8 @@ function ListaTurnos({
   onReservarSerie,
   onReservar,
   onCancelar,
+  onCambiar,
+  abrirTodos,
 }: {
   turnos: TurnoDisponible[]
   ocupadoId: string | null
@@ -569,6 +617,8 @@ function ListaTurnos({
   onReservarSerie: (t: TurnoDisponible) => void
   onReservar: (t: TurnoDisponible) => void
   onCancelar: (t: TurnoDisponible) => void
+  onCambiar: (t: TurnoDisponible) => void
+  abrirTodos: boolean
 }) {
   // "Quedarme fija": solo en turnos que salen de un turno fijo y en los que ya estoy anotada.
   const controlFija = (t: TurnoDisponible, ocupado: boolean) => {
@@ -599,7 +649,7 @@ function ListaTurnos({
         const todoCancelado = delDia.every((t) => t.cancelado)
         const motivoDia = delDia.find((t) => t.motivo_cancelacion)?.motivo_cancelacion
         return (
-          <details key={fecha} className="dia-desplegable" open={indice === 0}>
+          <details key={fecha} className="dia-desplegable" open={abrirTodos || indice === 0}>
             <summary>
               <span className="dia-desplegable-titulo">{encabezadoDiaCorto(fecha)}</span>
               <span className="dia-desplegable-resumen">
@@ -669,9 +719,16 @@ function ListaTurnos({
                       ) : sinTiempo ? (
                         <span className="ayuda">No se puede cancelar (faltan menos de {HORAS_LIMITE_CANCELAR} h)</span>
                       ) : t.mi_estado ? (
-                        <button type="button" className="btn-fantasma" disabled={ocupado} onClick={() => onCancelar(t)}>
-                          {ocupado ? '...' : 'Cancelar'}
-                        </button>
+                        <>
+                          {t.mi_estado === 'reservada' && (
+                            <button type="button" disabled={ocupado} onClick={() => onCambiar(t)}>
+                              Cambiar
+                            </button>
+                          )}
+                          <button type="button" className="btn-fantasma" disabled={ocupado} onClick={() => onCancelar(t)}>
+                            {ocupado ? '...' : t.mi_estado === 'lista_espera' ? 'Salir de la espera' : 'Cancelar'}
+                          </button>
+                        </>
                       ) : (
                         <button type="button" disabled={ocupado} onClick={() => onReservar(t)}>
                           {ocupado ? '...' : libres > 0 ? 'Reservar' : 'Anotarme en espera'}

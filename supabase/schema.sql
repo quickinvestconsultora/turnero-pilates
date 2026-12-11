@@ -4705,3 +4705,36 @@ begin
   end if;
 end
 $$;
+
+-- ============================================================================
+-- Cambiar un turno por otro (la alumna)
+-- ----------------------------------------------------------------------------
+-- Pasa su lugar de un turno a otro en un solo paso: si el nuevo no se puede tomar (completo, tope de
+-- clases, ya pasó) se deshace todo y conserva el turno que tenía.
+create or replace function public.cambiar_turno(p_viejo uuid, p_nuevo uuid)
+returns json
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_res json;
+begin
+  if auth.uid() is null then
+    raise exception 'Necesitás iniciar sesión.';
+  end if;
+  if p_viejo = p_nuevo then
+    raise exception 'Elegí un turno distinto del que ya tenés.';
+  end if;
+
+  perform public.cancelar_reserva(p_viejo);
+  v_res := public.reservar_turno(p_nuevo);
+
+  if (v_res ->> 'estado') is distinct from 'reservada' then
+    raise exception 'Ese turno está completo. Elegí otro: el que tenías no se toca.';
+  end if;
+  return v_res;
+end;
+$$;
+
+grant execute on function public.cambiar_turno(uuid, uuid) to authenticated;

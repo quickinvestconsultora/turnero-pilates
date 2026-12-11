@@ -3003,3 +3003,36 @@ label {
 .tarjeta-fijo--inactivo {
   opacity: 0.6;
 }
+
+/* ---- Contador de clases ---- */
+.contador-clases {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  background: var(--superficie);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  font-size: 14px;
+}
+
+.contador-clases-mes {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.contador-barra {
+  display: block;
+  height: 6px;
+  background: var(--borde);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.contador-barra > span {
+  display: block;
+  height: 100%;
+  background: var(--acento);
+}
