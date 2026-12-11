@@ -5,7 +5,7 @@ import { ETIQUETA_MEDIO, registrarPago } from '../servicios/clientes'
 import type { MedioPago } from '../servicios/clientes'
 import { PRECIO_CLASE_SUELTA, PRECIOS_MENSUALES } from '../config/precios'
 import { hoyIso } from '../fechas'
-import { proximoVencimiento } from '../cuenta'
+import { fechaCompleta, proximoVencimiento } from '../cuenta'
 
 export type ModoPago = 'este-mes' | 'sumar'
 
@@ -19,12 +19,12 @@ function aNumero(texto: string): number {
 // un mes (desde su vencimiento o desde hoy) y guarda el pago en el historial.
 export default function RegistrarPago({
   cliente,
-  modo,
   onRegistrado,
   onCerrar,
 }: {
   cliente: Pick<Perfil, 'id' | 'nombre' | 'al_dia_hasta' | 'abono_fecha_cargada'>
-  modo: ModoPago
+  // Se mantiene por compatibilidad con quien lo llama: ahora el vencimiento siempre se calcula igual.
+  modo?: ModoPago
   onRegistrado: () => void
   onCerrar: () => void
 }) {
@@ -34,7 +34,8 @@ export default function RegistrarPago({
   const [enviando, setEnviando] = useState(false)
   const [error, setError] = useState('')
 
-  const [hasta, setHasta] = useState(() => proximoVencimiento(cliente, hoyIso()))
+  // Vence siempre 30 días después de que empieza el período (se pasa al siguiente al registrar el pago).
+  const hasta = proximoVencimiento(cliente, hoyIso())
 
   const atajos: { etiqueta: string; valor: number }[] = [
     ...(PRECIO_CLASE_SUELTA
@@ -71,11 +72,8 @@ export default function RegistrarPago({
       <p>
         <strong>Registrar pago de {cliente.nombre.trim() || 'la alumna'}</strong>
         <br />
-        <span className="ayuda">Queda al día{modo === 'sumar' ? ' un mes más' : ''}.</span>
+        <span className="ayuda">Queda al día hasta el {fechaCompleta(hasta)}.</span>
       </p>
-
-      <label htmlFor={`pg-vence-${cliente.id}`}>Vence el</label>
-      <input id={`pg-vence-${cliente.id}`} type="date" value={hasta} onChange={(e) => setHasta(e.target.value)} required />
 
       {atajos.length > 0 && (
         <div className="filtros-clientes" role="group" aria-label="Montos habituales">

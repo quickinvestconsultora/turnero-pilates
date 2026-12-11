@@ -4,7 +4,8 @@ import { ETIQUETA_CONCEPTO, ETIQUETA_MEDIO, registrarPagoManual } from '../servi
 import type { ConceptoPago, MedioPago } from '../servicios/clientes'
 import { PRECIO_CLASE_SUELTA, PRECIOS_MENSUALES } from '../config/precios'
 import { hoyIso } from '../fechas'
-import { proximoVencimiento } from '../cuenta'
+import { fechaCompleta, proximoVencimiento } from '../cuenta'
+import CampoFecha from './CampoFecha'
 
 // Los precios de config/precios.ts vienen como texto ("$45.000").
 const aNumero = (texto: string) => Number(texto.replace(/\D/g, ''))
@@ -30,7 +31,6 @@ export default function PagoManual({
   const [monto, setMonto] = useState(inicial?.monto ?? '')
   const [medio, setMedio] = useState<MedioPago>('transferencia')
   const vence = (f: string) => proximoVencimiento({ al_dia_hasta: alumna.al_dia_hasta ?? null, abono_fecha_cargada: alumna.abono_fecha_cargada }, f)
-  const [hasta, setHasta] = useState(() => (inicial?.concepto && inicial.concepto !== 'mes' ? hoy : vence(hoy)))
   const [dejarAlDia, setDejarAlDia] = useState(true)
   const [nota, setNota] = useState(inicial?.nota ?? '')
   const [enviando, setEnviando] = useState(false)
@@ -50,14 +50,10 @@ export default function PagoManual({
   // un mes desde su vencimiento (o desde el pago); una clase suelta, ese mismo día. Se puede corregir.
   const elegirConcepto = (c: ConceptoPago) => {
     setConcepto(c)
-    setHasta(c === 'mes' ? vence(fecha) : fecha)
     setDejarAlDia(c !== 'otro')
   }
-  const elegirFecha = (f: string) => {
-    setFecha(f)
-    if (concepto === 'mes' && f) setHasta(vence(f))
-    if (concepto === 'clase' && f) setHasta(f)
-  }
+  // Un mes vence 30 días después de que empieza; una clase suelta, ese mismo día.
+  const hasta = fecha ? (concepto === 'mes' ? vence(fecha) : fecha) : ''
 
   const confirmar = async (e: FormEvent) => {
     e.preventDefault()
@@ -68,8 +64,8 @@ export default function PagoManual({
       setError('El monto tiene que ser un número.')
       return
     }
-    if (dejarAlDia && !hasta) {
-      setError('Indicá hasta cuándo cubre el pago.')
+    if (!fecha) {
+      setError('Escribí la fecha del pago (día/mes/año).')
       return
     }
 
@@ -105,14 +101,7 @@ export default function PagoManual({
       <div className="grilla-campos">
         <div>
           <label htmlFor={'pm-fecha-' + alumna.id}>Fecha del pago</label>
-          <input
-            id={'pm-fecha-' + alumna.id}
-            type="date"
-            value={fecha}
-            max={hoy}
-            onChange={(e) => elegirFecha(e.target.value)}
-            required
-          />
+          <CampoFecha id={'pm-fecha-' + alumna.id} valor={fecha} onCambio={setFecha} requerido />
         </div>
         <div>
           <label htmlFor={'pm-concepto-' + alumna.id}>Qué pagó</label>
@@ -178,21 +167,8 @@ export default function PagoManual({
           checked={dejarAlDia}
           onChange={(e) => setDejarAlDia(e.target.checked)}
         />
-        <span>Dejarla al día: puede reservar hasta la fecha que indiques</span>
+        <span>Dejarla al día{hasta ? ` hasta el ${fechaCompleta(hasta)}` : ''}</span>
       </label>
-
-      {dejarAlDia && (
-        <div>
-          <label htmlFor={'pm-hasta-' + alumna.id}>Cubre turnos hasta</label>
-          <input
-            id={'pm-hasta-' + alumna.id}
-            type="date"
-            value={hasta}
-            onChange={(e) => setHasta(e.target.value)}
-            required
-          />
-        </div>
-      )}
 
       <label htmlFor={'pm-nota-' + alumna.id}>Nota (opcional)</label>
       <input
