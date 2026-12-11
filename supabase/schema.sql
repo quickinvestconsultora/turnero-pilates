@@ -1194,6 +1194,26 @@ begin
 end;
 $$;
 
+-- Hasta cuándo queda al pagar un mes: 30 días desde el vencimiento que ya tenía (si todavía no llegó, o si
+-- es una fecha cargada y venció hace 15 días o menos, para respetar su día) o, si no, 30 días desde el
+-- día del pago. Tiene que dar lo mismo que proximoVencimiento en src/cuenta.ts.
+create or replace function public.proximo_vencimiento(p_alumna uuid, p_fecha date)
+returns date
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select case
+    when p.al_dia_hasta is not null
+     and (p_fecha <= p.al_dia_hasta or (p.abono_fecha_cargada and p_fecha - p.al_dia_hasta <= 15))
+      then p.al_dia_hasta + 30
+    else p_fecha + 30
+  end
+  from public.perfiles p
+  where p.id = p_alumna;
+$$;
+
 -- --- Reservar todo el mes de un turno fijo -----------------------------------
 -- Para alumnas con abono "al día": las anota en TODOS los turnos del mismo
 -- turno fijo dentro del mes del turno elegido que todavía no pasaron. Se
@@ -1914,22 +1934,19 @@ begin
   if not exists (select 1 from public.perfiles where id = p_alumna_id and rol = 'alumno') then
     raise exception 'No encontramos a esa alumna.';
   end if;
-  if p_hasta is null then
-    raise exception 'Falta la fecha hasta la que cubre el pago.';
-  end if;
-
+  -- El vencimiento lo calcula la base: 30 días después de que empieza el período (ver proximo_vencimiento).
   insert into public.pagos_clientes (alumna_id, monto, medio, nota, abono_hasta)
   values (
     p_alumna_id,
     p_monto,
     coalesce(nullif(p_medio, ''), 'transferencia'),
     nullif(btrim(coalesce(p_nota, '')), ''),
-    p_hasta
+    public.proximo_vencimiento(p_alumna_id, (now() at time zone 'America/Argentina/Buenos_Aires')::date)
   );
 
   update public.perfiles
     set estado_cuenta = 'al_dia',
-        al_dia_hasta = p_hasta,
+        al_dia_hasta = public.proximo_vencimiento(p_alumna_id, (now() at time zone 'America/Argentina/Buenos_Aires')::date),
         pago_actualizado_en = now()
   where id = p_alumna_id;
 end;
@@ -2134,6 +2151,7 @@ set search_path = public
 as $$
 declare
   v_fecha date := coalesce(p_fecha, (now() at time zone 'America/Argentina/Buenos_Aires')::date);
+  v_hasta date := p_hasta;
 begin
   if not public.es_staff() then
     raise exception 'Solo el staff puede registrar pagos.';
@@ -2144,7 +2162,12 @@ begin
   if p_concepto not in ('mes', 'clase', 'otro') then
     raise exception 'El concepto tiene que ser mes, clase u otro.';
   end if;
-  if p_dejar_al_dia and p_hasta is null then
+  -- Un pago del mes vence siempre 30 días después de que empieza el período: lo calcula la base, así
+  -- es igual sin importar desde qué pantalla se cargue.
+  if p_concepto = 'mes' then
+    v_hasta := public.proximo_vencimiento(p_alumna_id, v_fecha);
+  end if;
+  if p_dejar_al_dia and v_hasta is null then
     raise exception 'Para dejarla al día hay que indicar hasta cuándo cubre el pago.';
   end if;
 
@@ -2155,14 +2178,14 @@ begin
     coalesce(nullif(p_medio, ''), 'transferencia'),
     p_concepto,
     nullif(btrim(coalesce(p_nota, '')), ''),
-    p_hasta,
+    v_hasta,
     ((v_fecha + time '12:00') at time zone 'America/Argentina/Buenos_Aires')
   );
 
   if p_dejar_al_dia then
     update public.perfiles
       set estado_cuenta = 'al_dia',
-          al_dia_hasta = p_hasta,
+          al_dia_hasta = v_hasta,
           pago_actualizado_en = now()
     where id = p_alumna_id;
   end if;
