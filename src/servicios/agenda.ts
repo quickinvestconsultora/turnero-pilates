@@ -238,16 +238,45 @@ export async function crearPlantilla(datos: {
   duracion_min?: number
   instructor?: string
   instructoraId?: string
-}): Promise<void> {
-  const { error } = await supabase.from('plantillas_turno').insert({
-    dia_semana: datos.dia_semana,
-    hora: datos.hora,
-    cupo: datos.cupo,
-    duracion_min: datos.duracion_min ?? 60,
-    instructor: datos.instructor?.trim() || null,
-    instructora_id: datos.instructoraId ?? null,
+}): Promise<string> {
+  const { data, error } = await supabase
+    .from('plantillas_turno')
+    .insert({
+      dia_semana: datos.dia_semana,
+      hora: datos.hora,
+      cupo: datos.cupo,
+      duracion_min: datos.duracion_min ?? 60,
+      instructor: datos.instructor?.trim() || null,
+      instructora_id: datos.instructoraId ?? null,
+    })
+    .select('id')
+    .single()
+  if (error || !data) throw new Error(error?.message ?? 'No se pudo guardar el turno fijo.')
+  return (data as { id: string }).id
+}
+
+// Publica enseguida los turnos de un horario nuevo (hasta 90 días o el fin del mes que viene, lo
+// que quede más lejos) y cuenta en cuántas fechas no pudo: la sala es una sola, así que si ya hay
+// otro turno a esa misma hora ese día, no se crea.
+export async function publicarHorarioNuevo(
+  plantillaId: string,
+  diaSemana: number,
+): Promise<{ creados: number; ocupadas: number }> {
+  const hoy = hoyIso()
+  const hasta = [sumarDias(hoy, 90), finDeMes(hoy, 1)].sort().pop() as string
+  const { data, error } = await supabase.rpc('generar_turnos', {
+    p_plantilla_id: plantillaId,
+    p_desde: hoy,
+    p_hasta: hasta,
   })
   if (error) throw new Error(error.message)
+  const creados = (data as number) ?? 0
+  let esperados = 0
+  for (let f = hoy; f <= hasta; f = sumarDias(f, 1)) {
+    const [a, m, d] = f.split('-').map(Number)
+    if (new Date(a, m - 1, d).getDay() === diaSemana) esperados++
+  }
+  return { creados, ocupadas: Math.max(0, esperados - creados) }
 }
 
 export async function cambiarPlantillaActiva(id: string, activa: boolean): Promise<void> {

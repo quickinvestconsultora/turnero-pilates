@@ -8,6 +8,7 @@ import {
   cancelarTurnos,
   crearPlantilla,
   generarTurnos,
+  publicarHorarioNuevo,
   listarPlantillas,
   listarTurnosStaff,
 } from '../servicios/agenda'
@@ -35,6 +36,8 @@ export default function PlantillasStaff({ instructoraId }: { instructoraId?: str
   const [mostrarAlta, setMostrarAlta] = useState(false)
   // A quién avisar después de borrar un turno fijo con todos sus turnos.
   const [avisoBorrado, setAvisoBorrado] = useState<Baja | null>(null)
+  // Qué pasó al agregar un horario nuevo (cuántos turnos se publicaron).
+  const [avisoAlta, setAvisoAlta] = useState('')
 
   const cargar = useCallback(async () => {
     setError('')
@@ -112,14 +115,16 @@ export default function PlantillasStaff({ instructoraId }: { instructoraId?: str
       {mostrarAlta && (
         <FormAltaPlantilla
           instructoraId={instructoraId}
-          onCreada={() => {
+          onCreada={(mensaje) => {
             setMostrarAlta(false)
+            setAvisoAlta(mensaje)
             cargar()
           }}
         />
       )}
 
       {error && <p className="mensaje-error">{error}</p>}
+      {avisoAlta && <p className="mensaje-ok">{avisoAlta}</p>}
 
       {cargando ? (
         <p className="vacio">Cargando...</p>
@@ -482,7 +487,7 @@ function FormAltaPlantilla({
   onCreada,
   instructoraId,
 }: {
-  onCreada: () => void
+  onCreada: (mensaje: string) => void
   instructoraId?: string
 }) {
   const [dia, setDia] = useState('1')
@@ -502,14 +507,25 @@ function FormAltaPlantilla({
     }
     setEnviando(true)
     try {
-      await crearPlantilla({
+      const id = await crearPlantilla({
         dia_semana: Number(dia),
         hora,
         cupo: cupoNum,
         instructor: profesora.instructor,
         instructoraId: instructoraId ?? profesora.instructoraId,
       })
-      onCreada()
+      const nombreDia = NOMBRE_DIA[Number(dia)].toLowerCase()
+      let mensaje = `Se guardó el turno fijo de los ${nombreDia} a las ${horaCorta(hora)}.`
+      try {
+        const r = await publicarHorarioNuevo(id, Number(dia))
+        mensaje += ` Se publicaron ${r.creados} turno${r.creados === 1 ? '' : 's'} en la agenda.`
+        if (r.ocupadas > 0) {
+          mensaje += ` En ${r.ocupadas} fecha${r.ocupadas === 1 ? '' : 's'} no se pudo crear porque ya había otro turno a esa hora: la sala es una sola.`
+        }
+      } catch {
+        mensaje += ' Quedó guardado, pero no se pudieron publicar los turnos: tocá "Publicar este mes" en su detalle.'
+      }
+      onCreada(mensaje)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo crear.')
     } finally {
