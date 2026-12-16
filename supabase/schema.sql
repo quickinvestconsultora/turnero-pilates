@@ -1411,6 +1411,9 @@ begin
   if tg_op = 'UPDATE' and old.estado in ('reservada', 'lista_espera') then
     return new; -- ya ocupaba una clase de esa semana
   end if;
+  if current_setting('forteva.cambio_mismo_mes', true) = '1' then
+    return new; -- está cambiando un turno por otro del mismo mes: no suma clases (cambiar_turno)
+  end if;
 
   -- Dos reservas de la misma clienta a la vez se cuentan de a una.
   perform pg_advisory_xact_lock(hashtextextended(new.alumno_id::text, 0));
@@ -4710,7 +4713,8 @@ $$;
 -- Cambiar un turno por otro (la alumna)
 -- ----------------------------------------------------------------------------
 -- Pasa su lugar de un turno a otro en un solo paso: si el nuevo no se puede tomar (completo, tope de
--- clases, ya pasó) se deshace todo y conserva el turno que tenía.
+-- clases de otro mes, ya pasó) se deshace todo y conserva el turno que tenía. Dentro del mismo mes el
+-- tope no la frena, ni aunque esté pasada: cambiar no suma clases.
 create or replace function public.cambiar_turno(p_viejo uuid, p_nuevo uuid)
 returns json
 language plpgsql
@@ -4718,7 +4722,8 @@ security definer
 set search_path = public
 as $$
 declare
-  v_res json;
+  v_res       json;
+  v_mismo_mes boolean;
 begin
   if auth.uid() is null then
     raise exception 'Necesitás iniciar sesión.';
@@ -4726,9 +4731,23 @@ begin
   if p_viejo = p_nuevo then
     raise exception 'Elegí un turno distinto del que ya tenés.';
   end if;
+  if exists (select 1 from public.reservas
+             where turno_id = p_nuevo and alumno_id = auth.uid() and estado in ('reservada', 'lista_espera')) then
+    raise exception 'Ya estás anotada en ese turno.';
+  end if;
 
+  select date_trunc('month', v.fecha) = date_trunc('month', n.fecha) into v_mismo_mes
+  from public.turnos v, public.turnos n
+  where v.id = p_viejo and n.id = p_nuevo;
+
+  -- Falla si no tenía ese turno: por eso el permiso de abajo nunca suma una clase de más.
   perform public.cancelar_reserva(p_viejo);
+
+  if v_mismo_mes then
+    perform set_config('forteva.cambio_mismo_mes', '1', true);
+  end if;
   v_res := public.reservar_turno(p_nuevo);
+  perform set_config('forteva.cambio_mismo_mes', '', true);
 
   if (v_res ->> 'estado') is distinct from 'reservada' then
     raise exception 'Ese turno está completo. Elegí otro: el que tenías no se toca.';

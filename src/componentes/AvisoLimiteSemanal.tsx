@@ -18,7 +18,8 @@ export default function AvisoLimiteSemanal({
               <strong>{clases * 4} por mes</strong>, que podés repartir en las semanas como quieras.{' '}
             </>
           ) : null}
-          Para reservar este turno, primero cancelá otro de ese mismo mes desde "Mis turnos".
+          Si querés venir en este horario en lugar de otro del mismo mes, andá a "Mis turnos" y tocá "Cambiar" en
+          el que quieras mover.
         </p>
         <p className="ayuda">La lista de espera también cuenta como una clase.</p>
         <div className="modal-botones">
