@@ -15,7 +15,7 @@ export const TUTORIAL: ApartadoTutorial[] = [
   {
     titulo: 'Reservar un turno',
     pasos: [
-      'En "Turnos disponibles" tocá el día para desplegarlo y ver sus horarios.',
+      'La app abre en "Mis turnos". Para reservar, tocá "Turnos disponibles" y después el día, para ver sus horarios.',
       'Elegí el horario y tocá "Reservar".',
       'Si el horario está completo, tocá "Anotarme en espera": si se libera un lugar, te anotamos sola y te avisamos.',
       'Tus reservas las ves en la solapa "Mis turnos".',

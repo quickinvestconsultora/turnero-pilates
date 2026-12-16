@@ -60,7 +60,7 @@ type Props = {
 }
 
 export default function AlumnoApp({ perfil, onPerfilActualizado }: Props) {
-  const [vista, setVista] = useRecordado<Vista>('alumna-vista', 'disponibles')
+  const [vista, setVista] = useRecordado<Vista>('alumna-vista', 'mios')
   const [turnos, setTurnos] = useState<TurnoDisponible[]>([])
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState('')
@@ -445,17 +445,17 @@ export default function AlumnoApp({ perfil, onPerfilActualizado }: Props) {
       <nav className="tabs">
         <button
           type="button"
-          className={vista === 'disponibles' ? 'tab activa' : 'tab'}
-          onClick={() => setVista('disponibles')}
-        >
-          Turnos disponibles
-        </button>
-        <button
-          type="button"
           className={vista === 'mios' ? 'tab activa' : 'tab'}
           onClick={() => setVista('mios')}
         >
           Mis turnos {mios.length > 0 && <span className="pastilla">{mios.length}</span>}
+        </button>
+        <button
+          type="button"
+          className={vista === 'disponibles' ? 'tab activa' : 'tab'}
+          onClick={() => setVista('disponibles')}
+        >
+          Turnos disponibles
         </button>
       </nav>
 
@@ -494,11 +494,18 @@ export default function AlumnoApp({ perfil, onPerfilActualizado }: Props) {
         {cargando ? (
           <p className="vacio">Cargando turnos...</p>
         ) : lista.length === 0 ? (
-          <p className="vacio">
-            {vista === 'disponibles'
-              ? 'Todavía no hay turnos publicados. Consultale al estudio.'
-              : 'Todavía no reservaste ningún turno.'}
-          </p>
+          <div className="vacio">
+            <p>
+              {vista === 'disponibles'
+                ? 'Todavía no hay turnos publicados. Consultale al estudio.'
+                : 'Todavía no reservaste ningún turno.'}
+            </p>
+            {vista === 'mios' && (
+              <button type="button" onClick={() => setVista('disponibles')}>
+                Ver turnos disponibles
+              </button>
+            )}
+          </div>
         ) : (
           <ListaTurnos
             turnos={lista}
